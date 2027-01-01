@@ -336,7 +336,9 @@ class _SeasonsState extends State<Seasons> {
             '${(seen.progress * 100).round()}% watched',
           if (!monitored) 'not monitored',
         ].join(' • '),
-        style: TextStyle(color: state == 'Missing' ? accentText : muted),
+        style: TextStyle(
+          color: state == 'Missing' ? context.accentText : muted,
+        ),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

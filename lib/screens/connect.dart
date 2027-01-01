@@ -391,11 +391,11 @@ class _JellyfinSignInState extends State<JellyfinSignIn> {
         children: [
           Text(
             _code,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 40,
               fontWeight: FontWeight.w700,
               letterSpacing: 8,
-              color: accent,
+              color: context.accent,
             ),
           ),
           const SizedBox(height: 8),

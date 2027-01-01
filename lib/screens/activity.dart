@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
+import '../diagnostics.dart';
+import '../forecast.dart';
 import '../media.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -29,6 +31,7 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
   final _changes = Changes();
   List<Disk> _disks = const [];
   List<String> _diskErrors = const [];
+  List<Map<String, dynamic>> _history = const [];
 
   Services get services => widget.services;
 
@@ -45,6 +48,11 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
   void initState() {
     super.initState();
     _loadDisks();
+    // Only the forecast and the size of what is watched need these.
+    for (final library in services.libraries) {
+      library.load();
+    }
+    if (services.jellyfin.configured) services.watched.load();
   }
 
   @override
@@ -65,7 +73,22 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
       _disks = disks;
       _diskErrors = errors;
     });
+    try {
+      final history = await services.historySince(
+        services.now().subtract(const Duration(days: forecastDays)),
+      );
+      if (mounted) setState(() => _history = history);
+    } catch (e) {
+      // The page says what it can without a forecast.
+      diagnose('forecast', e);
+    }
   }
+
+  /// Bytes on disk that have been watched to the end.
+  int get _watchedSize => [
+    for (final m in services.biggest)
+      if (services.watchIndex.certain(m)?.played ?? false) m.sizeOnDisk,
+  ].fold(0, (sum, size) => sum + size);
 
   @override
   Widget build(BuildContext context) {
@@ -85,79 +108,92 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
             ),
         ],
       ),
-      body: Synced(
-        resources: [...services.queues, ...services.healths],
-        onRefresh: _loadDisks,
-        builder: (context, errors) {
-          final downloads = services.downloads
-            ..sort((a, b) => a.stuck == b.stuck ? 0 : (a.stuck ? -1 : 1));
-          final problems = services.problems;
-          const quiet = EdgeInsets.symmetric(horizontal: 16);
-          final above = [
-            Errors(errors),
-            const SectionHeader('Downloads'),
-            if (downloads.isEmpty)
-              Padding(
-                padding: quiet,
-                child: Text(_noDownloads, style: const TextStyle(color: muted)),
-              ),
-          ];
-          final below = [
-            if (problems.isNotEmpty) ...[
-              const SectionHeader('Problems'),
-              for (final p in problems) _problem(p),
-            ],
-            if (_disks.isNotEmpty || _diskErrors.isNotEmpty) ...[
-              const SectionHeader('Storage'),
-              Errors(_diskErrors),
-              for (final disk in _disks) _disk(disk),
-              Padding(
-                padding: quiet,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => FreeSpaceScreen(
-                          services: services,
-                          onOpen: widget.onOpen,
-                        ),
-                      ),
-                    );
-                    if (mounted) await _loadDisks();
-                  },
-                  icon: const Icon(Icons.cleaning_services_outlined),
-                  label: const Text('Free up space'),
-                ),
-              ),
-            ],
-          ];
-          // A long queue only builds the cards near the screen.
-          return ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: pagePadding(context),
-            itemCount: above.length + downloads.length + below.length,
-            itemBuilder: (context, i) {
-              if (i < above.length) return above[i];
-              final row = i - above.length;
-              if (row >= downloads.length) return below[row - downloads.length];
-              final d = downloads[row];
-              return ListenableBuilder(
-                listenable: _changes,
-                builder: (context, _) => DownloadCard(
-                  d,
-                  removing: _changes.item == (d.isMovie, d.key),
-                  onTap: _changes.busy
-                      ? null
-                      : () => manageDownload(context, services, _changes, d),
-                ),
-              );
-            },
-          );
-        },
+      body: ListenableBuilder(
+        listenable: Listenable.merge([
+          ...services.libraries,
+          if (services.jellyfin.configured) services.watched,
+        ]),
+        builder: (context, _) => _body(),
       ),
     );
   }
+
+  Widget _body() => Synced(
+    resources: [...services.queues, ...services.healths],
+    onRefresh: _loadDisks,
+    builder: (context, errors) {
+      final downloads = services.downloads
+        ..sort((a, b) => a.stuck == b.stuck ? 0 : (a.stuck ? -1 : 1));
+      final problems = services.problems;
+      const quiet = EdgeInsets.symmetric(horizontal: 16);
+      final above = [
+        Errors(errors),
+        const SectionHeader('Downloads'),
+        if (downloads.isEmpty)
+          Padding(
+            padding: quiet,
+            child: Text(_noDownloads, style: const TextStyle(color: muted)),
+          ),
+      ];
+      final below = [
+        if (problems.isNotEmpty) ...[
+          const SectionHeader('Problems'),
+          for (final p in problems) _problem(p),
+        ],
+        if (_disks.isNotEmpty || _diskErrors.isNotEmpty) ...[
+          const SectionHeader('Storage'),
+          Errors(_diskErrors),
+          for (final disk in _disks) _disk(disk),
+          if (_watchedSize case final size when size > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Watched titles take ${formatSize(size)}.'),
+            ),
+          Padding(
+            padding: quiet,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => FreeSpaceScreen(
+                      services: services,
+                      onOpen: widget.onOpen,
+                    ),
+                  ),
+                );
+                if (mounted) await _loadDisks();
+              },
+              icon: const Icon(Icons.cleaning_services_outlined),
+              label: const Text('Free up space'),
+            ),
+          ),
+        ],
+      ];
+      // A long queue only builds the cards near the screen.
+      return ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: pagePadding(context),
+        itemCount: above.length + downloads.length + below.length,
+        itemBuilder: (context, i) {
+          if (i < above.length) return above[i];
+          final row = i - above.length;
+          if (row >= downloads.length) return below[row - downloads.length];
+          final d = downloads[row];
+          return ListenableBuilder(
+            listenable: _changes,
+            builder: (context, _) => DownloadCard(
+              d,
+              removing: _changes.item == (d.isMovie, d.key),
+              onTap: _changes.busy
+                  ? null
+                  : () => manageDownload(context, services, _changes, d),
+            ),
+          );
+        },
+      );
+    },
+  );
 
   /// Why the list is empty, which is not always that nothing is downloading.
   String get _noDownloads {
@@ -227,6 +263,8 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
             color: used > 0.9 ? wanted : good,
             backgroundColor: outline,
           ),
+          if (fullIn(disk.free, grown(_history, disk.folders)) case final full?)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(full)),
           const SizedBox(height: 4),
           Text(
             // The top folders say which disk this is; all of them are noise.

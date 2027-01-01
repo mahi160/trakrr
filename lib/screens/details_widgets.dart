@@ -79,7 +79,7 @@ class RatingBadge extends StatelessWidget {
       'IMDb' => (const Color(0xFFF5C518), Colors.black),
       'TMDB' => (const Color(0xFF01B4E4), Colors.black),
       'Rotten' => (const Color(0xFFFA320A), Colors.white),
-      _ => (accent, Colors.white),
+      _ => (context.accent, Colors.white),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,

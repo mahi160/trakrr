@@ -36,6 +36,16 @@ Screens open from a saved copy and refresh behind it, so they also work while
 the servers are unreachable. Pull down to refresh by hand. Images are
 downloaded once.
 
+Trending and Discover leave out what you have watched, even after it is
+deleted, as long as Trakrr saw it as watched first. Settings has five colours.
+
+## Why isn't it here?
+
+The page of a missing title says why: not monitored, not out yet, a server
+problem that stops downloads, or a download that failed. Otherwise "Find out
+why" asks the indexers, and says whether a release fits (and downloads it) or
+why each was turned down. The page searches nothing until you tap.
+
 ## Adding in a hurry
 
 Hold a poster of a title you do not have to add it with your last folder and
@@ -51,6 +61,17 @@ Off until turned on in Settings. The phone then checks about every 15 minutes
 for downloads that finished or got stuck. It has to reach the servers, so away
 from home that means Tailscale. A better copy of something you already have is
 not announced.
+
+Something monitored that has been out for a day and is still not here is told of
+once, with the reason; finding it can mean one indexer search. Tapping a
+notification opens the title, or Activity for a stuck download.
+
+## Tonight and disk space
+
+With Jellyfin, the moon on Home picks one thing to watch in the time you have:
+what you started first, then next episodes and unwatched films. Activity says
+when a disk will be full if it keeps growing as it did over the last 30 days,
+and how much of the library has been watched.
 
 ## Adding while away from the servers
 

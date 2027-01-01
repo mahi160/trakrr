@@ -799,6 +799,11 @@ class Services implements QueueTarget {
         'includeEpisodeFile': 'true',
       }) as List).cast<Map<String, dynamic>>();
 
+  Future<void> monitorEpisodes(List<int> ids) async {
+    await sonarr.put('episode/monitor', {'episodeIds': ids, 'monitored': true});
+    await changed(movies: false);
+  }
+
   /// What is downloading for this title right now.
   Future<List<Download>> downloadsOf(Media m) async => Download.group(
     await arr(movies: m.isMovie).get('queue/details', {
@@ -1001,6 +1006,19 @@ class Services implements QueueTarget {
       for (final p in h.data ?? const <Problem>[])
         if (p.matters) p,
   ];
+
+  /// Both servers' history since [from], for the disk forecast.
+  Future<List<Map<String, dynamic>>> historySince(DateTime from) async {
+    final found = await Future.wait([
+      for (final server in [sonarr, radarr])
+        if (server.configured)
+          server.get('history/since', {'date': from.toUtc().toIso8601String()}),
+    ]);
+    return [
+      for (final events in found)
+        ...(events as List).cast<Map<String, dynamic>>(),
+    ];
+  }
 
   /// Disks that hold library folders, from every server that answers. One
   /// server's mount is one disk; two servers share one only when its path, size

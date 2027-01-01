@@ -65,6 +65,11 @@ class FakeDevice implements Device {
   var asked = 0;
   var releases = '';
   void Function(String text)? share;
+  void Function(String open)? tapNotification;
+
+  @override
+  void onNotification(void Function(String open) handle) =>
+      tapNotification = handle;
 
   @override
   void onShared(void Function(String text) handle) => share = handle;
@@ -207,6 +212,9 @@ class FakeServers {
   /// What Sonarr's and Radarr's own history has since a date.
   var sonarrEvents = <Map<String, dynamic>>[];
   var radarrEvents = <Map<String, dynamic>>[];
+
+  /// What either server's history of one title lists.
+  var titleHistory = <Map<String, dynamic>>[];
   var episodeFiles = <Map<String, dynamic>>[];
 
   /// Which of a show's episodes Jellyfin marks watched.
@@ -480,6 +488,7 @@ class FakeServers {
     return switch (path) {
       'system/status' => json({'appName': sonarr ? 'Sonarr' : 'Radarr'}),
       'history/since' => json(sonarr ? sonarrEvents : radarrEvents),
+      'history/movie' || 'history/series' => json(titleHistory),
       'calendar' when sonarr && episodeCalendar != null => json(
         episodeCalendar!,
       ),

@@ -12,6 +12,7 @@ import 'watching.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../skeleton.dart';
+import 'tonight_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -46,7 +47,24 @@ class _HomeScreenState extends State<HomeScreen> {
     // answers.
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassBar('Trakrr', actions: widget.actions),
+      appBar: GlassBar(
+        'Trakrr',
+        actions: [
+          if (widget.services.jellyfin.configured)
+            IconButton(
+              tooltip: 'Tonight',
+              icon: const Icon(Icons.nightlight_outlined),
+              onPressed: () => push(
+                context,
+                (_) => TonightScreen(
+                  services: widget.services,
+                  onOpen: widget.onOpen,
+                ),
+              ),
+            ),
+          ...widget.actions,
+        ],
+      ),
       body: Synced(
         resources: [
           if (widget.services.radarr.configured) widget.services.discovery,
@@ -190,7 +208,7 @@ class _ComingCard extends StatelessWidget {
   /// The poster and three lines, which grow with the system font.
   static double heightFor(BuildContext context) {
     final text = MediaQuery.textScalerOf(context);
-    return _width * 1.5 + 8 + (text.scale(13) * 2 + text.scale(11)) * 1.6;
+    return _width * 1.5 + 8 + (text.scale(12) + text.scale(11) * 2) * 1.6;
   }
 
   final Release release;
@@ -200,10 +218,10 @@ class _ComingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final at = release.at;
-    const when = TextStyle(
-      color: accentText,
-      fontSize: 13,
-      fontWeight: FontWeight.w700,
+    final when = TextStyle(
+      color: context.accentText,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
     );
     return SizedBox(
       width: _width,
@@ -239,7 +257,7 @@ class _ComingCard extends StatelessWidget {
                 Text(
                   TimeOfDay.fromDateTime(at).format(context),
                   maxLines: 1,
-                  style: when,
+                  style: const TextStyle(color: muted, fontSize: 11),
                 ),
               Text(
                 release.detail,

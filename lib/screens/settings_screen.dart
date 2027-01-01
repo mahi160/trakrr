@@ -30,6 +30,7 @@ class SettingsScreen extends StatefulWidget {
     required this.device,
     required this.now,
     required this.hidden,
+    required this.accent,
     required this.onSaved,
     required this.onBack,
     required this.section,
@@ -43,6 +44,7 @@ class SettingsScreen extends StatefulWidget {
   final Device device;
   final DateTime Function() now;
   final Hidden hidden;
+  final AccentChoice accent;
 
   /// Called once [Settings] are stored; [home] leaves this tab.
   final void Function(Settings settings, {bool home}) onSaved;
@@ -376,11 +378,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]),
     UpdateCard(widget.updater, margin: const EdgeInsets.only(bottom: 16)),
     _Group('App', [
+      _Colours(widget.accent),
       if (_saved('sonarr', 'Key') || _saved('radarr', 'Key'))
         _Row(
           icon: Icons.notifications_none_rounded,
           title: 'Notifications',
-          detail: const Text('When a download finishes or gets stuck'),
+          detail: const Text('Finished, stuck and late downloads'),
           onTap: () => _notify(widget.settings['notify'].isEmpty),
           trailing: Switch(
             value: widget.settings['notify'].isNotEmpty,
@@ -521,8 +524,8 @@ class _Group extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: Text(
             title,
-            style: const TextStyle(
-              color: accentText,
+            style: TextStyle(
+              color: context.accentText,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -563,8 +566,8 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     leading: CircleAvatar(
-      backgroundColor: accent.withValues(alpha: 0.18),
-      foregroundColor: accentText,
+      backgroundColor: context.accent.withValues(alpha: 0.18),
+      foregroundColor: context.accentText,
       child: Icon(icon, size: 20),
     ),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -605,5 +608,54 @@ class _ReachableState extends State<_Reachable> {
         style: TextStyle(color: answer.hasError ? wanted : good),
       );
     },
+  );
+}
+
+/// A swatch for each colour the app can take.
+class _Colours extends StatelessWidget {
+  const _Colours(this.choice);
+
+  final AccentChoice choice;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: choice,
+    builder: (context, chosen, _) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Colour: ${chosen.label}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final accent in Accent.values)
+                Semantics(
+                  selected: accent == chosen,
+                  child: IconButton(
+                    tooltip: accent.label,
+                    onPressed: () => choice.choose(accent),
+                    style: IconButton.styleFrom(
+                      backgroundColor: accent.color,
+                      foregroundColor: Colors.white,
+                      fixedSize: const Size.square(40),
+                      side: accent == chosen
+                          ? const BorderSide(color: Colors.white, width: 2.5)
+                          : null,
+                    ),
+                    icon: accent == chosen
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox.square(dimension: 20),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
   );
 }

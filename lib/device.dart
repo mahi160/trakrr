@@ -29,6 +29,10 @@ abstract class Device {
   /// one.
   void onShared(void Function(String text) handle);
 
+  /// Calls [handle] with what a tapped notification should open, including the
+  /// one that started the app.
+  void onNotification(void Function(String open) handle);
+
   /// Releases for the home screen widget, as JSON.
   Future<void> upcoming(String json);
 }
@@ -43,9 +47,39 @@ Future<FileQueueStore> queueStore() async => FileQueueStore(
 
 const _job = 'queue';
 
+const _initialization = InitializationSettings(
+  android: AndroidInitializationSettings('ic_stat'),
+);
+
 class AndroidDevice implements Device {
   static const _widget = MethodChannel('trakrr/widget');
   static const _share = MethodChannel('trakrr/share');
+
+  @override
+  void onNotification(void Function(String open) handle) {
+    Future<void> listen() async {
+      try {
+        void take(NotificationResponse? response) {
+          final open = response?.payload;
+          if (open != null && open.isNotEmpty) handle(open);
+        }
+
+        final notifications = FlutterLocalNotificationsPlugin();
+        await notifications.initialize(
+          settings: _initialization,
+          onDidReceiveNotificationResponse: take,
+        );
+        final launch = await notifications.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp ?? false) {
+          take(launch!.notificationResponse);
+        }
+      } catch (e) {
+        diagnose('notification tap', e);
+      }
+    }
+
+    listen();
+  }
 
   @override
   void onShared(void Function(String text) handle) {
@@ -184,7 +218,8 @@ Future<bool> _checkAlerts(AddQueue queue) async {
         now: DateTime.now(),
       );
       await _show([
-        for (final a in alerts) (id: a.id, title: a.title, body: a.body),
+        for (final a in alerts)
+          (id: a.id, title: a.title, body: a.body, open: a.open),
       ], 'Downloads');
       await store.write('alerts', 'state', utf8.encode(jsonEncode(state)));
     } finally {
@@ -201,6 +236,7 @@ Future<void> _notify(List<Sent> sent) => _show([
   for (final (:title, :error) in sent)
     (
       id: title.name,
+      open: error == null ? _openAdded(title) : '',
       title: error == null
           ? 'Added ${title.title}'
           : 'Could not add ${title.title}',
@@ -208,22 +244,25 @@ Future<void> _notify(List<Sent> sent) => _show([
     ),
 ], 'Added titles');
 
+String _openAdded(Waiting title) => openTitle(
+  isMovie: title.isMovie,
+  tmdbId: title.raw['tmdbId'] as int? ?? 0,
+  tvdbId: title.raw['tvdbId'] as int? ?? 0,
+);
+
 Future<void> _show(
-  List<({String id, String title, String? body})> messages,
+  List<({String id, String title, String? body, String open})> messages,
   String channel,
 ) async {
   if (messages.isEmpty) return;
   final notifications = FlutterLocalNotificationsPlugin();
-  await notifications.initialize(
-    settings: const InitializationSettings(
-      android: AndroidInitializationSettings('ic_stat'),
-    ),
-  );
-  for (final (:id, :title, :body) in messages) {
+  await notifications.initialize(settings: _initialization);
+  for (final (:id, :title, :body, :open) in messages) {
     await notifications.show(
       id: id.hashCode,
       title: title,
       body: body,
+      payload: open,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channel == 'Added titles' ? 'queue' : 'downloads',

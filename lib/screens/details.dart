@@ -11,6 +11,7 @@ import 'add_sheet.dart';
 import 'details_widgets.dart';
 import 'downloads.dart';
 import 'releases.dart';
+import 'why_card.dart';
 import 'seasons.dart';
 import 'watching.dart';
 import '../glass.dart';
@@ -245,7 +246,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ListTile(
                 title: Text(p['name'] as String),
                 trailing: p['id'] == title.qualityProfileId
-                    ? const Icon(Icons.check, color: accent)
+                    ? Icon(Icons.check, color: context.accent)
                     : null,
                 onTap: () => Navigator.pop(context, p['id'] as int),
               ),
@@ -475,6 +476,20 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   }
                 },
               ),
+            if (media.inLibrary)
+              WhyCard(
+                // Asked afresh once any of these has changed.
+                key: ValueKey((
+                  'why',
+                  media.monitored,
+                  media.state?.label,
+                  media.qualityProfileId,
+                )),
+                media: media,
+                services: services,
+                changes: _changes,
+                onQuality: _quality,
+              ),
             if (_onJellyfin case final item?) _jellyfin(item),
             if (media.overview.isNotEmpty)
               Padding(
@@ -592,8 +607,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
         Text(
           state.toUpperCase(),
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: accentText,
+          style: TextStyle(
+            color: context.accentText,
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -715,7 +730,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 icon: media.monitored ? Icons.bookmark : Icons.bookmark_border,
                 label: media.monitored ? 'Monitored' : 'Monitor',
                 tooltip: media.monitored ? 'Stop monitoring' : 'Monitor',
-                color: media.monitored ? accentText : null,
+                color: media.monitored ? context.accentText : null,
                 onPressed: _busy
                     ? null
                     : () => _changes.run(

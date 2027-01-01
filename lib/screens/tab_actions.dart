@@ -29,7 +29,7 @@ List<Widget> tabActions({
         ),
         icon: Badge(
           isLabelVisible: count > 0,
-          backgroundColor: problems > 0 ? wanted : accent,
+          backgroundColor: problems > 0 ? wanted : context.accent,
           textColor: problems > 0 ? Colors.black : Colors.white,
           label: Text(
             '$count',

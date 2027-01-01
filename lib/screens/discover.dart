@@ -95,7 +95,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               borderRadius: BorderRadius.circular(18),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                leading: const Icon(Icons.tv, color: accent),
+                leading: Icon(Icons.tv, color: context.accent),
                 title: const Text('Show lists need a TMDB key'),
                 subtitle: const Text(
                   'It is free. Add it in Settings.',

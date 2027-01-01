@@ -192,7 +192,7 @@ class UpdateCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.system_update, color: accent),
+              Icon(Icons.system_update, color: context.accent),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -253,10 +253,13 @@ class Pill extends StatelessWidget {
       selected: selected,
       label: showLabel ? null : label,
       child: Material(
-        color: selected ? accent : Colors.transparent,
+        color: selected ? context.accent : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? accent : outline, width: 1.5),
+          side: BorderSide(
+            color: selected ? context.accent : outline,
+            width: 1.5,
+          ),
         ),
         child: InkWell(
           onTap: onTap,
@@ -417,7 +420,7 @@ class NavBar extends StatelessWidget {
           child: Row(
             children: [
               for (final (i, tab) in tabs.indexed)
-                Expanded(child: _tab(i, tab)),
+                Expanded(child: _tab(context, i, tab)),
             ],
           ),
         ),
@@ -425,7 +428,7 @@ class NavBar extends StatelessWidget {
     ),
   );
 
-  Widget _tab(int i, (String, IconData, IconData) tab) {
+  Widget _tab(BuildContext context, int i, (String, IconData, IconData) tab) {
     final (label, icon, filled) = tab;
     final selected = i == index;
     // Brighter than [muted]: a light poster may be behind the glass.
@@ -441,7 +444,7 @@ class NavBar extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
-            color: accent.withValues(alpha: selected ? 1 : 0),
+            color: context.accent.withValues(alpha: selected ? 1 : 0),
             borderRadius: BorderRadius.circular(28),
           ),
           child: Column(
@@ -553,7 +556,7 @@ class ToolTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Icon(icon, size: 22, color: alert ? wanted : accentText),
+              Icon(icon, size: 22, color: alert ? wanted : context.accentText),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -643,7 +646,7 @@ Future<bool> confirm(
     false;
 
 /// Opens a page over the tabs.
-void push(BuildContext context, Widget Function(BuildContext) page) =>
+Future<void> push(BuildContext context, Widget Function(BuildContext) page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: page));
 
 /// A sheet as tall as what is in it, scrolling when that is more than fits.

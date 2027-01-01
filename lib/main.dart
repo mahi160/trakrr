@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'alerts.dart';
 import 'data.dart';
 import 'device.dart';
 import 'diagnostics.dart';
@@ -31,6 +32,7 @@ import 'widgets.dart';
 import 'motion.dart';
 import 'screens/tab_actions.dart';
 import 'hidden.dart';
+import 'screens/activity.dart';
 import 'screens/add_sheet.dart';
 import 'shared.dart';
 
@@ -79,9 +81,17 @@ class _TrakrrAppState extends State<TrakrrApp> {
   final _opening = ValueNotifier(false);
   final _hold = ValueNotifier<void Function(Media)?>(null);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _accent = AccentChoice();
+
+  @override
+  void initState() {
+    super.initState();
+    _accent.load();
+  }
 
   @override
   void dispose() {
+    _accent.dispose();
     _marks.dispose();
     _opening.dispose();
     _hold.dispose();
@@ -97,46 +107,50 @@ class _TrakrrAppState extends State<TrakrrApp> {
         notifier: _marks,
         child: PosterHold(
           handler: _hold,
-          child: MaterialApp(
-            title: 'Trakrr',
-            theme: buildTheme(),
-            scaffoldMessengerKey: _messenger,
-            builder: (context, child) => AnnotatedRegion(
-              value: SystemUiOverlayStyle.light.copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: Colors.transparent,
-                systemNavigationBarIconBrightness: Brightness.light,
-                systemNavigationBarContrastEnforced: false,
-              ),
-              child: Stack(
-                children: [
-                  child!,
-                  // Looking a title up can take a while, from any page.
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: MediaQuery.paddingOf(context).top,
-                    child: ValueListenableBuilder(
-                      valueListenable: _opening,
-                      builder: (context, opening, _) => opening
-                          ? const LinearProgressIndicator()
-                          : const SizedBox.shrink(),
+          child: ValueListenableBuilder(
+            valueListenable: _accent,
+            builder: (context, accent, _) => MaterialApp(
+              title: 'Trakrr',
+              theme: buildTheme(accent),
+              scaffoldMessengerKey: _messenger,
+              builder: (context, child) => AnnotatedRegion(
+                value: SystemUiOverlayStyle.light.copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarIconBrightness: Brightness.light,
+                  systemNavigationBarContrastEnforced: false,
+                ),
+                child: Stack(
+                  children: [
+                    child!,
+                    // Looking a title up can take a while, from any page.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: MediaQuery.paddingOf(context).top,
+                      child: ValueListenableBuilder(
+                        valueListenable: _opening,
+                        builder: (context, opening, _) => opening
+                            ? const LinearProgressIndicator()
+                            : const SizedBox.shrink(),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            home: Shell(
-              client: widget.client,
-              store: widget.store,
-              queueStore: widget.queueStore,
-              device: widget.device,
-              version: widget.version,
-              now: widget.now,
-              marks: _marks,
-              opening: _opening,
-              hold: _hold,
-              messenger: _messenger,
+              home: Shell(
+                client: widget.client,
+                store: widget.store,
+                queueStore: widget.queueStore,
+                device: widget.device,
+                version: widget.version,
+                now: widget.now,
+                marks: _marks,
+                opening: _opening,
+                hold: _hold,
+                messenger: _messenger,
+                accent: _accent,
+              ),
             ),
           ),
         ),
@@ -166,6 +180,7 @@ class Shell extends StatefulWidget {
     required this.opening,
     required this.hold,
     required this.messenger,
+    required this.accent,
   });
 
   final http.Client client;
@@ -178,6 +193,7 @@ class Shell extends StatefulWidget {
   final ValueNotifier<bool> opening;
   final ValueNotifier<void Function(Media)?> hold;
   final GlobalKey<ScaffoldMessengerState> messenger;
+  final AccentChoice accent;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -211,6 +227,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   final _adding = Changes();
   // What was shared with the app and not yet looked at.
   String? _shared;
+  // What a tapped notification asked for and has not been shown yet.
+  String? _tapped;
   // Bumping this rebuilds the tabs around new settings.
   int _version = 0;
   late final _queue = AddQueue(widget.queueStore);
@@ -257,10 +275,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       }
     });
     _hidden.load();
+    widget.accent.addListener(_recolour);
     widget.hold.value = _quickAdd;
     widget.device.onShared((text) {
       _shared = text;
       _takeShared();
+    });
+    widget.device.onNotification((open) {
+      _tapped = open;
+      _takeTapped();
     });
     _start();
     _updater.check();
@@ -318,6 +341,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     _apply(settings);
     unawaited(_takeShared());
+    unawaited(_takeTapped());
     await _send();
   }
 
@@ -327,6 +351,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _networkChanges?.cancel();
     _sender?.cancel();
     _sources?.removeListener(_publish);
+    widget.accent.removeListener(_recolour);
     _queue.dispose();
     _query.dispose();
     _searchFocus.dispose();
@@ -359,6 +384,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     ];
     if (!listEquals(marked, _marked)) {
       _marked = marked;
+      // Remembered, as Jellyfin forgets what is deleted.
+      unawaited(_hidden.saw(services.watchIndex));
       widget.marks.value = Marks(
         watched: services.watchIndex,
         owned: services.owned,
@@ -371,6 +398,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _publishUpcoming(services);
   }
 
+  /// The widget wears the chosen colour too.
+  void _recolour() {
+    if (_services case final services?) _publishUpcoming(services);
+  }
+
   void _publishUpcoming(Services services) {
     final calendars = services.calendars;
     // Not while one is still on its way; one that failed leaves a partial list.
@@ -380,6 +412,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (!ready && !_foreign) return;
     final released = [
       dayOf(widget.now()),
+      widget.accent.value,
       for (final c in calendars) ...[c.data, c.error != null],
     ];
     if (listEquals(released, _released)) return;
@@ -392,6 +425,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     ]..sort();
     final json = jsonEncode({
       'synced': synced.firstOrNull?.toIso8601String(),
+      'colour': widget.accent.value.text.toARGB32(),
       'partial': calendars.any((c) => c.data == null || c.error != null),
       'releases': [
         for (final r in services.releases)
@@ -729,6 +763,32 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     );
   }
 
+  /// Opens what a notification was about, once there is a server to ask.
+  Future<void> _takeTapped() async {
+    final open = _tapped;
+    final services = _services;
+    if (open == null || services == null || !services.configured) return;
+    _tapped = null;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (open == openActivity) {
+      return push(
+        context,
+        (_) => ActivityScreen(services: services, onOpen: _open),
+      );
+    }
+    final target = titleToOpen(open);
+    if (target == null || !services.arr(movies: target.isMovie).configured) {
+      return;
+    }
+    final library = services.library(movies: target.isMovie);
+    Media? find() => library.data?.where(target.isSameAs).firstOrNull;
+    await library.load();
+    // Just added: the saved list may not have it.
+    if (find() == null) await library.load(force: true);
+    if (!mounted) return;
+    if (find() case final media?) await _open(media);
+  }
+
   /// Opens what was shared with the app, once there is a server to ask.
   Future<void> _takeShared() async {
     final text = _shared;
@@ -776,6 +836,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         device: widget.device,
         now: widget.now,
         hidden: _hidden,
+        accent: widget.accent,
         onSaved: _saved,
         onBack: () => _select(0),
       );

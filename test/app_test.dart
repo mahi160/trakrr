@@ -8,8 +8,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trakrr/settings.dart';
+import 'package:trakrr/theme.dart';
 import 'package:trakrr/api.dart';
 import 'package:trakrr/images.dart';
+import 'package:trakrr/alerts.dart';
+import 'package:trakrr/screens/activity.dart';
 import 'package:trakrr/screens/details.dart';
 import 'package:trakrr/store.dart';
 import 'package:trakrr/updater.dart';
@@ -1005,5 +1008,81 @@ void main() {
     await tapText(tester, 'Notifications');
     expect(device.watching, isFalse);
     expect((await Settings.load())['notify'], '');
+  });
+  testWidgets('what has been watched leaves Trending, deleted or not', (
+    tester,
+  ) async {
+    configure(signedIn);
+    // Jellyfin has film 50 as watched; Radarr no longer has it.
+    servers.movies.clear();
+    servers.discovered = [
+      {'title': 'Seen Film', 'tmdbId': 50, 'isTrending': true},
+      {'title': 'Hot Film', 'tmdbId': 60, 'isTrending': true},
+    ];
+    await start(tester);
+    expect(find.text('Hot Film'), findsOneWidget);
+    expect(find.text('Seen Film'), findsNothing);
+    await open(tester, 'Discover');
+    expect(find.text('Seen Film'), findsNothing);
+  });
+
+  testWidgets('another colour tints the app and the widget', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Teal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Colour: Teal'), findsOneWidget);
+    final theme = Theme.of(tester.element(find.text('Colour: Teal')));
+    expect(theme.colorScheme.primary, Accent.teal.color);
+    expect(jsonDecode(device.releases)['colour'], Accent.teal.text.toARGB32());
+
+    await start(tester);
+    expect(
+      Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
+      Accent.teal.color,
+    );
+  });
+  testWidgets('a missing film says why and downloads what fits', (
+    tester,
+  ) async {
+    servers.movies.first
+      ..['hasFile'] = false
+      ..remove('movieFile');
+    servers.offers = [
+      {'title': 'Owned.Film.1080p', 'guid': 'g', 'indexerId': 1},
+    ];
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'Owned Film');
+    expect(find.text('Why isn’t it here?'), findsOneWidget);
+
+    await tapText(tester, 'Find out why');
+    expect(find.text('A release that fits is there now.'), findsOneWidget);
+
+    await tapText(tester, 'Download it');
+    await tapText(tester, 'Download');
+    expect(servers.post.url.path, '/api/v3/release');
+    expect(find.text('Why isn’t it here?'), findsNothing);
+  });
+  testWidgets('a tapped notification opens its title', (tester) async {
+    await start(tester);
+    device.tapNotification!('movie:0:${servers.movies.first['tmdbId']}:0');
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsScreen), findsOneWidget);
+
+    device.tapNotification!(openActivity);
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityScreen), findsOneWidget);
+    expect(find.byType(DetailsScreen), findsNothing);
+  });
+
+  testWidgets('tonight offers one thing to watch', (tester) async {
+    configure(signedIn);
+    await start(tester);
+    await tester.tap(find.byTooltip('Tonight'));
+    await tester.pumpAndSettle();
+    expect(find.text('Play'), findsOneWidget);
   });
 }

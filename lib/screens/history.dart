@@ -198,7 +198,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       width: 28,
                       height: 3 + 70 * hours[i] / most,
                       decoration: BoxDecoration(
-                        color: accent,
+                        color: context.accent,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),

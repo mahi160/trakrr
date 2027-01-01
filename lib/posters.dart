@@ -150,8 +150,8 @@ class WatchedMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
-        color: accent,
+      decoration: BoxDecoration(
+        color: context.accent,
         shape: BoxShape.circle,
         boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 6)],
       ),

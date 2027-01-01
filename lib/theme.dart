@@ -1,9 +1,56 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
-const accent = Color(0xFFD6248A);
+import 'diagnostics.dart';
 
-/// [accent] lightened, to stay readable as small text.
-const accentText = Color(0xFFEE5FAE);
+/// The colours the app can be tinted with. White reads on [color]; [text] is
+/// it lightened, to stay readable as small text. None is a status colour.
+enum Accent {
+  magenta('Magenta', Color(0xFFD6248A), Color(0xFFEE5FAE)),
+  violet('Violet', Color(0xFF7650E0), Color(0xFFAC93FA)),
+  blue('Blue', Color(0xFF2F62D9), Color(0xFF7FA6FF)),
+  teal('Teal', Color(0xFF0C7F76), Color(0xFF35C8BA)),
+  red('Red', Color(0xFFD12F45), Color(0xFFFF7384));
+
+  const Accent(this.label, this.color, this.text);
+
+  final String label;
+  final Color color;
+  final Color text;
+}
+
+/// The chosen [Accent], kept between starts.
+class AccentChoice extends ValueNotifier<Accent> {
+  AccentChoice() : super(Accent.magenta);
+
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'accent';
+
+  Future<void> load() async {
+    try {
+      final saved = await _storage.read(key: _key);
+      value = Accent.values.asNameMap()[saved] ?? value;
+    } catch (e) {
+      diagnose('accent', e);
+    }
+  }
+
+  Future<void> choose(Accent accent) async {
+    value = accent;
+    try {
+      await _storage.write(key: _key, value: accent.name);
+    } catch (e) {
+      // Holds until the app is closed.
+      diagnose('accent', e);
+    }
+  }
+}
+
+extension Accents on BuildContext {
+  Color get accent => Theme.of(this).colorScheme.primary;
+  Color get accentText => Theme.of(this).colorScheme.secondary;
+}
+
 const background = Color(0xFF151518);
 const surface = Color(0xFF221F25);
 const outline = Color(0xFF3E3943);
@@ -14,13 +61,14 @@ const good = Color(0xFF45C486);
 const busy = Color(0xFF5AA9FF);
 const wanted = Color(0xFFF0A63A);
 
-ThemeData buildTheme() {
+ThemeData buildTheme(Accent accent) {
   final colors =
       ColorScheme.fromSeed(
-        seedColor: accent,
+        seedColor: accent.color,
         brightness: Brightness.dark,
       ).copyWith(
-        primary: accent,
+        primary: accent.color,
+        secondary: accent.text,
         onPrimary: Colors.white,
         surface: background,
         onSurface: Colors.white,
@@ -49,7 +97,7 @@ ThemeData buildTheme() {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       enabledBorder: border(outline),
-      focusedBorder: border(accent),
+      focusedBorder: border(accent.color),
       border: border(outline),
     ),
     filledButtonTheme: FilledButtonThemeData(

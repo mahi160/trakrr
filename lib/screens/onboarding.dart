@@ -237,7 +237,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           : null,
                       size: 18,
                       color: service.step == _step
-                          ? accent
+                          ? context.accent
                           : _connected(service.step)
                           ? Colors.white
                           : outline,
@@ -247,7 +247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       height: 3,
                       decoration: BoxDecoration(
                         color: service.step.index <= _step.index
-                            ? accent
+                            ? context.accent
                             : outline,
                         borderRadius: BorderRadius.circular(2),
                       ),
@@ -397,12 +397,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Material(
         color: Colors.transparent,
         child: ListTile(
-          leading: Icon(service.icon, color: connected ? accent : muted),
+          leading: Icon(
+            service.icon,
+            color: connected ? context.accent : muted,
+          ),
           title: Text(service.name),
           trailing: connected
-              ? const Icon(
+              ? Icon(
                   Icons.check_circle,
-                  color: accent,
+                  color: context.accent,
                   semanticLabel: 'Connected',
                 )
               : const Text('Skipped', style: TextStyle(color: muted)),
@@ -459,8 +462,8 @@ class _Halo extends StatelessWidget {
         shape: BoxShape.circle,
         gradient: RadialGradient(
           colors: [
-            accent.withValues(alpha: 0.45),
-            accent.withValues(alpha: 0.08),
+            context.accent.withValues(alpha: 0.45),
+            context.accent.withValues(alpha: 0.08),
           ],
         ),
       ),
@@ -486,10 +489,10 @@ class _Feature extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.16),
+              color: context.accent.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(icon, color: accent),
+            child: Icon(icon, color: context.accent),
           ),
           const SizedBox(width: 14),
           Expanded(
