@@ -244,7 +244,7 @@ void main() {
       device: FakeDevice(),
     );
     servers.broken.add('/diskspace');
-    await tester.tap(find.text('Activity'));
+    await tester.tap(find.byTooltip('Activity'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Disk space: Radarr'), findsOneWidget);
 
@@ -424,7 +424,7 @@ void main() {
       queued: MemoryQueueStore(),
       device: FakeDevice(),
     );
-    await tester.tap(find.byTooltip('Search'));
+    await tester.tap(tabButton('Search'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).hitTestable(), 'hot');
     await tester.pump(const Duration(milliseconds: 600));
@@ -543,7 +543,7 @@ void main() {
     );
     int fetches() =>
         servers.requests.where((r) => r.url.path.endsWith('calendar')).length;
-    await tester.tap(find.text('Releases'));
+    await tester.tap(find.text('Coming up'));
     await tester.pumpAndSettle();
     expect(find.text('Tomorrow'), findsOneWidget);
     expect(find.text('Some Show'), findsWidgets);
@@ -640,8 +640,8 @@ void main() {
       queued: MemoryQueueStore(),
       device: FakeDevice(),
     );
-    expect(find.text('1 in queue'), findsOneWidget);
-    expect(find.textContaining('downloading'), findsNothing);
+    // Nothing to act on, and nothing moving: no badge.
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     expect(find.text('In queue'), findsOneWidget);
   });
 

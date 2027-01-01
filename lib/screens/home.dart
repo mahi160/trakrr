@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data.dart';
 import '../jellyfin.dart';
 import '../media.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../updater.dart';
 import '../widgets.dart';
@@ -20,12 +21,14 @@ class HomeScreen extends StatefulWidget {
     required this.onOpen,
     required this.updater,
     required this.active,
+    required this.onSettings,
   });
 
   final Services services;
   final DateTime Function() now;
   final void Function(Media) onOpen;
   final Updater updater;
+  final VoidCallback onSettings;
 
   /// Whether this tab is the one showing.
   final bool active;
@@ -35,13 +38,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  Kind _kind = Kind.all;
+  /// Releases shown here; the rest are a tap away.
+  static const _soon = 4;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        KindBar(value: _kind, onChanged: (k) => setState(() => _kind = k)),
+        // Outside the page, so settings stay in reach when no server answers.
+        _header(),
         Expanded(
           child: Synced(
             resources: [
@@ -53,33 +58,134 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             builder: _content,
             // Kept on the phone, so shown though no server answers.
-            local: [
-              _update(),
-              WaitingSection(
-                services: widget.services,
-                kind: _kind,
-                onOpen: widget.onOpen,
-              ),
-            ],
+            local: [_update(), _waiting()],
           ),
         ),
       ],
     );
   }
 
-  Widget _content(BuildContext context, List<String> errors) {
-    final releases = [
-      for (final r in widget.services.releases)
-        if (_kind.includes(r.media)) r,
-    ];
-    final recent = widget.services.newest.where(_kind.includes).toList();
-    final missing = recent.where((m) => m.missing).take(20).toList();
+  Widget _header() {
     final services = widget.services;
-    bool ofKind(JellyItem i) =>
-        _kind == Kind.all || (_kind == Kind.movies) == i.isMovie;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Trakrr',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (services.jellyfin.configured)
+            IconButton(
+              tooltip: 'History',
+              icon: const Icon(Icons.history),
+              onPressed: () => push(
+                context,
+                (_) => HistoryScreen(services: services, onOpen: widget.onOpen),
+              ),
+            ),
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              ...services.queues,
+              ...services.healths,
+            ]),
+            builder: (_, _) => _activity(),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: widget.onSettings,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Counts what needs a look, or else what is downloading.
+  Widget _activity() {
+    final downloads = widget.services.downloads;
+    final problems =
+        widget.services.problems.length +
+        downloads.where((d) => d.stuck).length;
+    final downloading = downloads.where((d) => d.active).length;
+    final count = problems > 0 ? problems : downloading;
+    return IconButton(
+      tooltip: 'Activity',
+      onPressed: _openActivity,
+      icon: Badge(
+        isLabelVisible: count > 0,
+        backgroundColor: problems > 0 ? wanted : accent,
+        textColor: problems > 0 ? Colors.black : Colors.white,
+        label: Text(
+          '$count',
+          semanticsLabel: problems > 0
+              ? '$count ${count == 1 ? 'problem' : 'problems'}'
+              : '$count downloading',
+        ),
+        child: const Icon(Icons.downloading),
+      ),
+    );
+  }
+
+  void _openActivity() => push(
+    context,
+    (_) => ActivityScreen(services: widget.services, onOpen: widget.onOpen),
+  );
+
+  /// One line about what will not sort itself out; nothing when all is well.
+  Widget _attention() {
+    final List<Download> stuck = [
+      for (final d in widget.services.downloads)
+        if (d.stuck) d,
+    ];
+    final problems = widget.services.problems;
+    final count = stuck.length + problems.length;
+    if (count == 0) return const SizedBox.shrink();
+    final text = count > 1
+        ? '$count things need attention'
+        : stuck.isNotEmpty
+        ? '${stuck.first.title} is stuck'
+        : problems.first.message;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Material(
+        color: surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.warning_amber_rounded, color: wanted),
+          title: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _openActivity,
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, List<String> errors) {
+    final services = widget.services;
+    final releases = services.releases;
+    final recent = services.newest.take(20).toList();
     final jellyfin = services.jellyfin.configured;
-    final resume = [if (jellyfin) ...?services.resume.data?.where(ofKind)];
-    final nextUp = [if (jellyfin) ...?services.nextUp.data?.where(ofKind)];
+    // What is half watched first, then the episodes that follow.
+    final resume = [if (jellyfin) ...?services.resume.data];
+    final started = {for (final item in resume) item.id};
+    final List<JellyItem> watch = [
+      ...resume,
+      if (jellyfin)
+        for (final item in services.nextUp.data ?? const <JellyItem>[])
+          if (!started.contains(item.id)) item,
+    ];
+    // Wide enough to lead the page, with the next card showing beside it.
+    final hero = (MediaQuery.sizeOf(context).width * 0.82).clamp(
+      WideCard.width,
+      360.0,
+    );
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -89,59 +195,37 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         _update(),
         Errors(errors),
-        ToolRow([
-          _activity(),
-          if (jellyfin)
-            ToolTile(
-              icon: Icons.history,
-              title: 'History',
-              subtitle: 'What you watched',
-              onTap: () => push(
-                context,
-                (_) => HistoryScreen(services: services, onOpen: widget.onOpen),
-              ),
-            ),
-        ]),
-        WaitingSection(services: services, kind: _kind, onOpen: widget.onOpen),
+        _attention(),
         if (jellyfin) ...[
           NowPlaying(
             services: services,
-            kind: _kind,
+            kind: Kind.all,
             active: widget.active,
             onOpen: widget.onOpen,
           ),
           WatchRail(
             title: 'Continue watching',
-            count: resume.length,
+            count: watch.length,
+            width: hero,
             card: (i) => WatchCard(
               services: services,
-              item: resume[i],
+              item: watch[i],
               onOpen: widget.onOpen,
-              progress: resume[i].progress,
-            ),
-          ),
-          WatchRail(
-            title: 'Next up',
-            count: nextUp.length,
-            card: (i) => WatchCard(
-              services: services,
-              item: nextUp[i],
-              onOpen: widget.onOpen,
+              width: hero,
+              progress: watch[i].progress > 0 ? watch[i].progress : null,
             ),
           ),
         ],
+        _waiting(),
         SectionHeader(
-          'Releases',
-          subtitle: 'Next $releaseDays days',
-          onTap: () => Navigator.push(
+          'Coming up',
+          onTap: () => push(
             context,
-            MaterialPageRoute<void>(
-              builder: (_) => CalendarScreen(
-                services: widget.services,
-                kind: _kind,
-                now: widget.now,
-                onOpen: widget.onOpen,
-              ),
+            (_) => CalendarScreen(
+              services: services,
+              kind: Kind.all,
+              now: widget.now,
+              onOpen: widget.onOpen,
             ),
           ),
         ),
@@ -152,66 +236,95 @@ class _HomeScreenState extends State<HomeScreen> {
               'Nothing in the next 30 days.',
               style: TextStyle(color: muted),
             ),
-          )
-        else if (releases.isNotEmpty)
-          SizedBox(
-            height: WideCard.heightFor(context),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: releases.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, i) => WideCard(
-                image: releases[i].media.fanart,
-                title: releases[i].media.title,
-                detail: releases[i].detail,
-                chip: dayLabel(releases[i].day, widget.now()),
-                chipIcon: Icons.event_outlined,
-                status: releases[i].downloaded
-                    ? (label: 'Downloaded', tone: Tone.good)
-                    : null,
-                onTap: () => widget.onOpen(releases[i].media),
-              ),
-            ),
           ),
+        for (final release in releases.take(_soon)) _release(context, release),
         if (recent.isNotEmpty) ...[
-          const SectionHeader('Recently added', subtitle: 'In your library'),
-          PosterRail(items: recent.take(20).toList(), onOpen: widget.onOpen),
-        ],
-        if (missing.isNotEmpty) ...[
-          const SectionHeader('Missing', subtitle: 'Monitored, not downloaded'),
-          PosterRail(items: missing, onOpen: widget.onOpen),
+          const SectionHeader('Recently added'),
+          PosterRail(items: recent, onOpen: widget.onOpen, plain: true),
         ],
       ],
     );
   }
 
+  /// When first: it is what the list is read for.
+  Widget _release(BuildContext context, Release release) {
+    final when = switch (release.at) {
+      final at? => whenLabel(context, at, widget.now()),
+      null => dayLabel(release.day, widget.now()),
+    };
+    return InkWell(
+      onTap: () => widget.onOpen(release.media),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 44,
+              height: 66,
+              child: Artwork(
+                url: release.media.poster,
+                title: release.media.title,
+                decorative: true,
+                width: 44,
+                radius: 8,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    release.media.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        when,
+                        style: const TextStyle(
+                          color: accentText,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (release.downloaded)
+                        const StatusLabel((
+                          label: 'Downloaded',
+                          tone: Tone.good,
+                        )),
+                    ],
+                  ),
+                  Text(
+                    release.detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _waiting() => WaitingSection(
+    services: widget.services,
+    kind: Kind.all,
+    onOpen: widget.onOpen,
+  );
+
   Widget _update() => UpdateCard(
     widget.updater,
     margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
   );
-
-  Widget _activity() {
-    final services = widget.services;
-    final downloading = services.downloads.where((d) => d.active).length;
-    final stuck = services.downloads.where((d) => d.stuck).length;
-    final queued = services.downloads.length - downloading - stuck;
-    final problems = services.problems.length + stuck;
-    return ToolTile(
-      icon: Icons.downloading,
-      title: 'Activity',
-      subtitle: [
-        if (downloading > 0) '$downloading downloading',
-        if (queued > 0) '$queued in queue',
-        if (problems > 0) '$problems ${problems == 1 ? 'problem' : 'problems'}',
-        if (downloading == 0 && queued == 0 && problems == 0)
-          'Downloads and storage',
-      ].join(' • '),
-      alert: problems > 0,
-      onTap: () => push(
-        context,
-        (_) => ActivityScreen(services: services, onOpen: widget.onOpen),
-      ),
-    );
-  }
 }

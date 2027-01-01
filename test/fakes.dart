@@ -12,6 +12,7 @@ import 'package:trakrr/device.dart';
 import 'package:trakrr/main.dart';
 import 'package:trakrr/queue.dart';
 import 'package:trakrr/store.dart';
+import 'package:trakrr/widgets.dart' show NavBar;
 
 class MemoryQueueStore implements QueueStore {
   final files = <String, String>{};
@@ -584,3 +585,8 @@ Future<void> startApp(
   );
   await tester.pumpAndSettle();
 }
+
+/// A way to a page: its name in the navigation bar, or a button's tooltip.
+Finder tabButton(String tab) => NavBar.tabs.any((t) => t.$1 == tab)
+    ? find.descendant(of: find.byType(NavBar), matching: find.text(tab))
+    : find.byTooltip(tab);

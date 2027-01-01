@@ -314,7 +314,7 @@ class _SeasonsState extends State<Seasons> {
     } else if (air == null) {
       state = 'No air date';
     } else if (air.isAfter(services.now())) {
-      state = 'Airs ${dayLabel(dayOf(air.toLocal()), services.now())}';
+      state = 'Airs ${whenLabel(context, air.toLocal(), services.now())}';
     } else {
       state = 'Missing';
     }

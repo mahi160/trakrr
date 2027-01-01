@@ -42,7 +42,7 @@ void main() {
   );
 
   Future<void> open(WidgetTester tester, String tab) async {
-    await tester.tap(find.byTooltip(tab));
+    await tester.tap(tabButton(tab));
     await tester.pumpAndSettle();
   }
 
@@ -151,7 +151,8 @@ void main() {
     expect(find.text('S1 • E3 - On Screen'), findsOneWidget);
     expect(find.text('Continue watching'), findsOneWidget);
     expect(find.text('S1 • E1 - Half Done'), findsOneWidget);
-    expect(find.text('Next up'), findsOneWidget);
+    // The next episode follows in the same row.
+    expect(find.text('S1 • E2 - Up Next'), findsOneWidget);
     // Idle sessions are not listed.
     expect(find.textContaining('Laptop'), findsNothing);
     expect(
@@ -182,7 +183,8 @@ void main() {
   testWidgets('home shows releases by day and the library', (tester) async {
     await start(tester);
 
-    expect(find.text('Today'), findsOneWidget);
+    // An episode has a time of day; a film's release has only a day.
+    expect(find.textContaining(RegExp(r'^Today, \d+:\d\d')), findsOneWidget);
     expect(find.text('S2 • E3 - Pilot Light'), findsOneWidget);
     expect(find.text('Tomorrow'), findsOneWidget);
     expect(find.text('Digital release'), findsOneWidget);
@@ -640,7 +642,7 @@ void main() {
     servers.stalls['DELETE movie/5']!.complete();
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Library'), findsOneWidget);
+    expect(tabButton('Library'), findsOneWidget);
     expect(find.text('Removed Owned Film'), findsOneWidget);
   });
 
@@ -662,9 +664,10 @@ void main() {
     servers.shows.add(myShow());
     // An overflow is thrown as a test failure.
     await start(tester);
-    for (final tab in ['Discover', 'Library', 'Search', 'Settings', 'Home']) {
+    for (final tab in ['Discover', 'Library', 'Search', 'Home', 'Settings']) {
       await open(tester, tab);
     }
+    await open(tester, 'Back');
     await open(tester, 'Library');
     for (final title in ['Owned Film', 'My Show']) {
       await tester.tap(find.text(title).first);

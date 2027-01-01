@@ -108,6 +108,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               return PosterGrid(
                 items: items,
                 onOpen: widget.onOpen,
+                library: true,
                 // The filters scroll too: large text leaves them little room.
                 header: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

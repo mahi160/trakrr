@@ -533,9 +533,12 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   style: const TextStyle(color: muted),
                 ),
               ),
-            if (media.about.isNotEmpty) ...[
+            if (media.about(
+                  (at) => whenLabel(context, at, widget.services.now()),
+                )
+                case final rows when rows.isNotEmpty) ...[
               const SectionHeader('About'),
-              Padding(padding: side, child: AboutTable(media.about)),
+              Padding(padding: side, child: AboutTable(rows)),
             ],
           ]),
         ),

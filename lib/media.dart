@@ -189,8 +189,8 @@ class Media {
     return value != null && value.length >= 10 ? value.substring(0, 10) : null;
   }
 
-  /// Rows for the "About" table.
-  List<(String, String)> get about => [
+  /// Rows for the "About" table. [when] words an instant in local time.
+  List<(String, String)> about(String Function(DateTime) when) => [
     if (byline case final v?) (isMovie ? 'Studio' : 'Network', v),
     if (raw['originalLanguage']?['name'] case final String v) ('Language', v),
     if ((raw['genres'] as List? ?? const []).isNotEmpty)
@@ -199,9 +199,10 @@ class Media {
     if (_date('digitalRelease') case final v?) ('Digital', v),
     if (_date('physicalRelease') case final v?) ('Disc', v),
     if (_date('firstAired') case final v?) ('First aired', v),
-    if (_date('nextAiring') case final v?) ('Next episode', v),
+    if (DateTime.tryParse(_text('nextAiring') ?? '') case final v?)
+      ('Next episode', when(v.toLocal())),
     if (inLibrary) ...[
-      if (added.year > 1) ('Added', '$added'.substring(0, 10)),
+      if (added.year > 1) ('Added', '${added.toLocal()}'.substring(0, 10)),
       if (sizeOnDisk > 0) ('Size on disk', formatSize(sizeOnDisk)),
       if (path case final v?) ('Folder', v),
     ],

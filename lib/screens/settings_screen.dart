@@ -23,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
     required this.queue,
     required this.updater,
     required this.onSaved,
+    required this.onBack,
   });
 
   final Settings settings;
@@ -33,6 +34,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// Called once [Settings] are stored; [home] leaves this tab.
   final void Function(Settings settings, {bool home}) onSaved;
+
+  /// Leaves without saving.
+  final VoidCallback onBack;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -319,9 +323,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Settings',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: widget.onBack,
+              ),
+              const SizedBox(width: 4),
+              const Expanded(
+                child: Text(
+                  'Settings',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           _arr('Sonarr', 'sonarr', 8989, Icons.live_tv_rounded),

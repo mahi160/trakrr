@@ -205,7 +205,7 @@ void main() {
       queued: MemoryQueueStore(),
       device: FakeDevice(),
     );
-    await tester.tap(find.byTooltip('Library'));
+    await tester.tap(tabButton('Library'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Free up space'));
     await tester.pumpAndSettle();

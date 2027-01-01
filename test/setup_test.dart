@@ -77,7 +77,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, String tab) =>
-      tap(tester, find.byTooltip(tab));
+      tap(tester, tabButton(tab));
 
   /// For while a spinner keeps the screen from settling.
   Future<void> frames(WidgetTester tester) async {
@@ -295,7 +295,7 @@ void main() {
     servers.stallLookup = Completer<void>();
     await tester.tap(find.text('Hot Film'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Home'));
+    await tester.tap(tabButton('Home'));
     await tester.pump(const Duration(seconds: 1));
     servers.stallLookup!.complete();
     await tester.pumpAndSettle();
@@ -447,7 +447,7 @@ void main() {
       played('Undated Film'),
     ];
     await start(tester);
-    await tap(tester, find.text('History'));
+    await tap(tester, find.byTooltip('History'));
 
     expect(find.text('201'), findsNWidgets(2)); // Films and hours.
     expect(find.textContaining('A replay is not counted'), findsOneWidget);

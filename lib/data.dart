@@ -56,7 +56,14 @@ Future<Batch<T>> gather<T>(List<Future<List<T>>> requests) async {
   return (items: interleave(lists), errors: errors.toList());
 }
 
-typedef Release = ({Media media, DateTime day, String detail, bool downloaded});
+/// [at] is when it airs, in local time; null for a movie, which has only a day.
+typedef Release = ({
+  Media media,
+  DateTime day,
+  DateTime? at,
+  String detail,
+  bool downloaded,
+});
 
 const releaseDays = 30;
 
@@ -306,6 +313,7 @@ class Services implements QueueTarget {
           (
             media: Media(e['series'] as Map<String, dynamic>, isMovie: false),
             day: dayOf(DateTime.parse(e['airDateUtc'] as String).toLocal()),
+            at: DateTime.parse(e['airDateUtc'] as String).toLocal(),
             detail:
                 'S${e['seasonNumber']} • E${e['episodeNumber']}'
                 '${e['title'] == null ? '' : ' - ${e['title']}'}',
@@ -331,6 +339,7 @@ class Services implements QueueTarget {
               (
                 media: Media(movie, isMovie: true),
                 day: DateTime.parse(value.substring(0, 10)),
+                at: null,
                 detail: label,
                 downloaded: movie['hasFile'] == true,
               ),
@@ -344,11 +353,15 @@ class Services implements QueueTarget {
   ];
 
   // Filtered when read: a list held over midnight has yesterday in it.
-  List<Release> get releases => [
-    for (final c in calendars)
-      for (final r in c.data ?? const <Release>[])
-        if (_upcoming(r.day)) r,
-  ]..sort((a, b) => a.day.compareTo(b.day));
+  List<Release> get releases =>
+      [
+        for (final c in calendars)
+          for (final r in c.data ?? const <Release>[])
+            if (_upcoming(r.day)) r,
+      ]..sort((a, b) {
+        final days = a.day.compareTo(b.day);
+        return days != 0 ? days : (a.at ?? a.day).compareTo(b.at ?? b.day);
+      });
 
   Future<List<Media>> _lookup(String term, {required bool movies}) async =>
       _media(

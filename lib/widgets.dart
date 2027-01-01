@@ -9,6 +9,10 @@ import 'updater.dart';
 export 'posters.dart';
 export 'states.dart';
 
+/// A day and time of day as the app words them. [at] is local.
+String whenLabel(BuildContext context, DateTime at, DateTime now) =>
+    '${dayLabel(dayOf(at), now)}, ${TimeOfDay.fromDateTime(at).format(context)}';
+
 /// A wide still with a label on it and two lines below.
 class WideCard extends StatelessWidget {
   const WideCard({
@@ -21,6 +25,7 @@ class WideCard extends StatelessWidget {
     this.chipIcon,
     this.progress,
     this.status,
+    this.size = width,
   });
 
   final String? image;
@@ -36,16 +41,21 @@ class WideCard extends StatelessWidget {
 
   static const width = 230.0;
 
+  /// How wide this one is; [width] unless it leads its page.
+  final double size;
+
+  static double _still(double wide) => wide * 130 / width;
+
   /// The still plus two lines, which grow with the system font.
-  static double heightFor(BuildContext context) {
+  static double heightFor(BuildContext context, [double wide = width]) {
     final text = MediaQuery.textScalerOf(context);
-    return 138 + (text.scale(13) + text.scale(12)) * 1.85;
+    return _still(wide) + 8 + (text.scale(13) + text.scale(12)) * 1.85;
   }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: width,
+      width: size,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -53,8 +63,8 @@ class WideCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 130,
-              width: width,
+              height: _still(size),
+              width: size,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: Stack(
@@ -64,7 +74,7 @@ class WideCard extends StatelessWidget {
                       url: image,
                       title: title,
                       decorative: true,
-                      width: width,
+                      width: size,
                       size: 'w780',
                       radius: 0,
                     ),
@@ -373,67 +383,37 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// The floating tab bar with its separate search button.
-class FloatingNav extends StatelessWidget {
-  const FloatingNav({super.key, required this.index, required this.onSelect});
+/// The tabs, each with its name.
+class NavBar extends StatelessWidget {
+  const NavBar({super.key, required this.index, required this.onSelect});
 
-  /// 0 to 3 are the bar's tabs, 4 is search.
+  /// An index into [tabs].
   final int index;
   final ValueChanged<int> onSelect;
 
   static const tabs = [
-    ('Home', Icons.home_outlined),
-    ('Discover', Icons.explore_outlined),
-    ('Library', Icons.video_library_outlined),
-    ('Settings', Icons.settings_outlined),
+    ('Home', Icons.home_outlined, Icons.home),
+    ('Discover', Icons.explore_outlined, Icons.explore),
+    ('Library', Icons.video_library_outlined, Icons.video_library),
+    ('Search', Icons.search, Icons.search),
   ];
 
-  Widget _button(int i, String label, IconData icon) => IconButton(
-    tooltip: label,
-    isSelected: index == i,
-    iconSize: 27,
-    icon: Icon(icon, color: index == i ? accent : Colors.white),
-    onPressed: () => onSelect(i),
-  );
-
   @override
-  Widget build(BuildContext context) {
-    const decoration = BoxDecoration(
-      color: surface,
-      borderRadius: BorderRadius.all(Radius.circular(34)),
-      boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 18)],
-    );
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 62,
-                decoration: decoration,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (final (i, (label, icon)) in tabs.indexed)
-                      _button(i, label, icon),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              width: 62,
-              height: 62,
-              decoration: decoration,
-              child: _button(4, 'Search', Icons.search),
-            ),
-          ],
+  Widget build(BuildContext context) => NavigationBar(
+    height: 72,
+    backgroundColor: surface,
+    indicatorColor: accent,
+    selectedIndex: index,
+    onDestinationSelected: onSelect,
+    destinations: [
+      for (final (label, icon, selected) in tabs)
+        NavigationDestination(
+          icon: Icon(icon),
+          selectedIcon: Icon(selected, color: Colors.white),
+          label: label,
         ),
-      ),
-    );
-  }
+    ],
+  );
 }
 
 /// An icon with its name under it: no action is left to guesswork.

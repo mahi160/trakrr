@@ -7,11 +7,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,6 +90,7 @@ class UpcomingWidget : AppWidgetProvider() {
         val today = dates.format(Calendar.getInstance().time)
         val tomorrow = dates.format(Calendar.getInstance().apply { add(Calendar.DATE, 1) }.time)
         val name = SimpleDateFormat("EEE d MMM", Locale.getDefault())
+        val time = DateFormat.getTimeFormat(context)
         val releases = (0 until list.length()).map(list::getJSONObject)
             .filter { it.getString("day") >= today }
             .map {
@@ -99,7 +102,9 @@ class UpcomingWidget : AppWidgetProvider() {
                         else -> name.format(dates.parse(day)!!)
                     },
                     it.getString("title"),
-                    it.getString("detail") +
+                    // Movies have only a day.
+                    (if (it.has("at")) time.format(Date(it.getLong("at"))) + " • " else "") +
+                        it.getString("detail") +
                         if (it.getBoolean("downloaded")) " • Downloaded" else "")
             }
         val partial = whole?.optBoolean("partial") == true

@@ -2,9 +2,11 @@
 
 A small Android app for my own Sonarr, Radarr and Jellyfin.
 
-- **Watching** (Jellyfin): now playing, continue watching and next up on Home;
-  mark watched or unwatched; open a title in Jellyfin
-- **Home**: releases for the next 30 days, recently added, missing
+- **Home**: what is playing, then continue watching (half-watched first, then
+  the next episodes), the next four releases with their local time, and what was
+  added recently. A line at the top appears only when a download is stuck or a
+  server has a problem. History, Activity and Settings are the buttons above
+- **Watching** (Jellyfin): mark watched or unwatched; open a title in Jellyfin
 - **Activity**: every download with what is wrong with the stuck ones (remove,
   or remove and blocklist), server warnings and free disk space
 - **Discover**: trending, popular and recommended
@@ -21,9 +23,10 @@ A small Android app for my own Sonarr, Radarr and Jellyfin.
   (files are kept unless you tick the box)
 - **Home screen widget**: coming releases
 
-Every poster says where its title stands in words: Downloaded, Missing, 12 of
-36 episodes, Downloading, Stuck, Not released, Not monitored or Waiting to add.
-A tick means watched and nothing else.
+Posters say in words where a title stands: Missing, 12 of 36 episodes,
+Downloading, Stuck, Not released, Not monitored or Waiting to add. On Home and
+in your Library, a title that is simply downloaded says nothing. A tick means
+watched and nothing else.
 
 Screens open from a saved copy and refresh behind it, so they also work while
 the servers are unreachable. Pull down to refresh by hand. Images are

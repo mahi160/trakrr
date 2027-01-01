@@ -139,6 +139,9 @@ const _perDay = 12;
 
 const _discover = 1, _library = 2, _settingsTab = 3, _search = 4;
 
+/// The tabs of the navigation bar, in its order.
+const _barTabs = [0, _discover, _library, _search];
+
 class Shell extends StatefulWidget {
   const Shell({
     super.key,
@@ -363,6 +366,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           if ((days[r.day] = (days[r.day] ?? 0) + 1) <= _perDay)
             {
               'day': r.day.toIso8601String().substring(0, 10),
+              'at': ?r.at?.millisecondsSinceEpoch,
               'title': r.media.title,
               'detail': r.detail,
               'downloaded': r.downloaded,
@@ -619,6 +623,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         queue: _queue,
         updater: _updater,
         onSaved: _saved,
+        onBack: () => _select(0),
       );
     }
     return switch (tab) {
@@ -644,6 +649,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         onOpen: _open,
         updater: _updater,
         active: _tab == 0,
+        onSettings: () => _select(_settingsTab),
       ),
     };
   }
@@ -690,7 +696,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         if (!didPop) _select(0);
       },
       child: Scaffold(
-        extendBody: true,
         body: SafeArea(
           bottom: false,
           child: IndexedStack(
@@ -703,7 +708,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ],
           ),
         ),
-        bottomNavigationBar: FloatingNav(index: _tab, onSelect: _select),
+        // Settings is reached from Home and left by going back.
+        bottomNavigationBar: _tab == _settingsTab
+            ? null
+            : NavBar(
+                index: _barTabs.indexOf(_tab),
+                onSelect: (i) => _select(_barTabs[i]),
+              ),
       ),
     );
   }

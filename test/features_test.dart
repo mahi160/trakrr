@@ -50,7 +50,7 @@ void main() {
       tap(tester, find.text(text));
 
   Future<void> open(WidgetTester tester, String tab) =>
-      tap(tester, find.byTooltip(tab));
+      tap(tester, tabButton(tab));
 
   Map<String, dynamic> download({String? problem}) => {
     'id': 77,
@@ -91,7 +91,8 @@ void main() {
     await start(tester);
     await open(tester, 'Library');
 
-    expect(find.text('Downloaded'), findsNWidgets(2)); // And the filter.
+    // Only the filter: that a title of yours is fine goes without saying.
+    expect(find.text('Downloaded'), findsOneWidget);
     expect(find.text('Missing'), findsNWidgets(2));
     expect(find.text('2 of 8 episodes'), findsOneWidget);
     // Nothing is watched, so there is no tick anywhere.
@@ -120,8 +121,8 @@ void main() {
         {'type': 'warning', 'message': 'New update is available'},
       ];
     await start(tester);
-    expect(find.textContaining('2 problems'), findsOneWidget);
-    await tapText(tester, 'Activity');
+    expect(find.text('2 things need attention'), findsOneWidget);
+    await open(tester, 'Activity');
 
     expect(find.text('No video files found'), findsOneWidget);
     expect(find.text('All lists are unavailable'), findsOneWidget);
@@ -150,7 +151,7 @@ void main() {
   testWidgets('removing alone does not blocklist', (tester) async {
     servers.queue = [download()];
     await start(tester);
-    await tapText(tester, 'Activity');
+    await open(tester, 'Activity');
     await tapText(tester, 'Owned Film');
     await tapText(tester, 'Remove');
     await tapText(tester, 'Remove download');
@@ -437,7 +438,7 @@ void main() {
       played('Old Film', 'Movie', '2025-01-05T12:00:00Z'),
     ];
     await start(tester);
-    await tapText(tester, 'History');
+    await open(tester, 'History');
 
     Finder count(String label, int value) =>
         find.bySemanticsLabel('$label: $value');
@@ -458,6 +459,7 @@ void main() {
     expect(saved['synced'], startsWith('2026-03-10'));
     expect((saved['releases'] as List).first, {
       'day': '2026-03-10',
+      'at': DateTime.utc(2026, 3, 10, 12).millisecondsSinceEpoch,
       'title': 'Some Show',
       'detail': 'S2 • E3 - Pilot Light',
       'downloaded': false,
@@ -742,11 +744,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tapText(tester, 'Activity');
+    await open(tester, 'Activity');
     await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
     await tester.pumpAndSettle();
     await back();
-    await tapText(tester, 'History');
+    await open(tester, 'History');
     await back();
     await open(tester, 'Library');
     await tapText(tester, 'Collections');

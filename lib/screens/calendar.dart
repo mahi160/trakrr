@@ -83,7 +83,11 @@ class CalendarScreen extends StatelessWidget {
                         ),
                         title: Text(item.media.title),
                         subtitle: Text(
-                          item.detail,
+                          [
+                            if (item.at case final at?)
+                              TimeOfDay.fromDateTime(at).format(context),
+                            item.detail,
+                          ].join(' • '),
                           style: const TextStyle(color: muted),
                         ),
                         trailing: item.downloaded

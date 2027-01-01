@@ -165,9 +165,10 @@ class WatchedMark extends StatelessWidget {
 }
 
 /// Room under a poster for its two text lines, which grow with the system font.
-double _metaHeight(BuildContext context) {
+/// A [plain] one has only its status.
+double _metaHeight(BuildContext context, {bool plain = false}) {
   final text = MediaQuery.textScalerOf(context);
-  return 12 + (text.scale(12) + text.scale(11)) * 1.7;
+  return 12 + ((plain ? 0 : text.scale(12)) + text.scale(11)) * 1.7;
 }
 
 /// Poster with the year and status below it, as tall as its width allows.
@@ -177,9 +178,17 @@ class PosterCard extends StatelessWidget {
     required this.media,
     required this.width,
     required this.onTap,
+    this.library = false,
+    this.plain = false,
   });
 
   final Media media;
+
+  /// Among your own titles, so that one is fine goes without saying.
+  final bool library;
+
+  /// The poster and what is wrong with it, without the year and length.
+  final bool plain;
   final double width;
   final VoidCallback onTap;
 
@@ -187,7 +196,8 @@ class PosterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final marks = Marked.of(context);
     final seen = marks.watched.find(media);
-    final status = marks.statusOf(media);
+    final found = marks.statusOf(media);
+    final status = library && found?.tone == Tone.good ? null : found;
     return SizedBox(
       width: width,
       child: Semantics(
@@ -228,26 +238,27 @@ class PosterCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    media.isMovie ? Icons.movie_outlined : Icons.tv,
-                    size: 15,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      media.meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+              if (!plain)
+                Row(
+                  children: [
+                    Icon(
+                      media.isMovie ? Icons.movie_outlined : Icons.tv,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        media.meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               if (status != null) StatusLabel(status),
             ],
           ),
@@ -258,7 +269,15 @@ class PosterCard extends StatelessWidget {
 }
 
 class PosterRail extends StatelessWidget {
-  const PosterRail({super.key, required this.items, required this.onOpen});
+  const PosterRail({
+    super.key,
+    required this.items,
+    required this.onOpen,
+    this.plain = false,
+  });
+
+  /// Your own titles, shown as posters alone unless something is wrong.
+  final bool plain;
 
   final List<Media> items;
   final void Function(Media) onOpen;
@@ -267,7 +286,7 @@ class PosterRail extends StatelessWidget {
   Widget build(BuildContext context) {
     const width = 122.0;
     return SizedBox(
-      height: width * 1.5 + _metaHeight(context),
+      height: width * 1.5 + _metaHeight(context, plain: plain),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -276,6 +295,8 @@ class PosterRail extends StatelessWidget {
         itemBuilder: (context, i) => PosterCard(
           media: items[i],
           width: width,
+          library: plain,
+          plain: plain,
           onTap: () => onOpen(items[i]),
         ),
       ),
@@ -283,14 +304,18 @@ class PosterRail extends StatelessWidget {
   }
 }
 
-/// Three-across poster grid, scrolling behind the floating bar.
+/// Three-across poster grid, scrolling above the navigation bar.
 class PosterGrid extends StatelessWidget {
   const PosterGrid({
     super.key,
     required this.items,
     required this.onOpen,
     this.header,
+    this.library = false,
   });
+
+  /// Your own titles; see [PosterCard.library].
+  final bool library;
 
   final List<Media> items;
   final void Function(Media) onOpen;
@@ -326,6 +351,7 @@ class PosterGrid extends StatelessWidget {
                 itemBuilder: (context, i) => PosterCard(
                   media: items[i],
                   width: width,
+                  library: library,
                   onTap: () => onOpen(items[i]),
                 ),
               ),

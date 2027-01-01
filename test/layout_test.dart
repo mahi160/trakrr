@@ -63,7 +63,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, String tab) =>
-      tap(tester, find.byTooltip(tab));
+      tap(tester, tabButton(tab));
 
   Future<void> type(WidgetTester tester, String term) async {
     await tester.enterText(find.byType(TextField).hitTestable(), term);
@@ -291,7 +291,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await open(tester, 'Home');
-    await tap(tester, find.text('Activity'));
+    await tap(tester, find.byTooltip('Activity'));
     expect(find.textContaining('could not be checked'), findsOneWidget);
     expect(find.text('Nothing is downloading.'), findsNothing);
   });
@@ -341,7 +341,7 @@ void main() {
   ) async {
     servers.queue = [download(1, 'First'), download(2, 'Second')];
     await start(tester);
-    await tap(tester, find.text('Activity'));
+    await tap(tester, find.byTooltip('Activity'));
     final stall = servers.stalls['DELETE queue/bulk'] = Completer<void>();
     await tap(tester, find.textContaining('First'));
     await tap(tester, find.widgetWithText(ListTile, 'Remove'));
@@ -409,7 +409,7 @@ void main() {
         .getSemantics(find.bySemanticsLabel(RegExp('Owned Film')).first)
         .label;
     expect('Owned Film'.allMatches(label), hasLength(1));
-    expect(label, contains('Downloaded'));
+    expect(label, isNot(contains('Downloaded')));
 
     await tap(tester, find.byType(PosterCard));
     expect(find.text('Short.'), findsOneWidget);
