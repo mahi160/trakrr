@@ -4,6 +4,7 @@ import 'images.dart';
 import 'marks.dart';
 import 'media.dart';
 import 'theme.dart';
+import 'motion.dart';
 
 /// [Marks] for every poster below it.
 class Marked extends InheritedNotifier<ValueNotifier<Marks>> {
@@ -203,10 +204,12 @@ class PosterCard extends StatelessWidget {
       child: Semantics(
         button: true,
         label: media.title,
-        child: InkWell(
+        child: FlyingCard(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Column(
+          onHold: marks.copyOf(media) == null
+              ? PosterHold.of(context, media)
+              : null,
+          builder: (context, picture) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
@@ -215,11 +218,13 @@ class PosterCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Artwork(
-                      url: media.poster,
-                      title: media.title,
-                      width: width,
-                      decorative: true,
+                    picture(
+                      Artwork(
+                        url: media.poster,
+                        title: media.title,
+                        width: width,
+                        decorative: true,
+                      ),
                     ),
                     if (seen?.played ?? false)
                       const Positioned(top: 6, right: 6, child: WatchedMark())
@@ -274,7 +279,10 @@ class PosterRail extends StatelessWidget {
     required this.items,
     required this.onOpen,
     this.plain = false,
+    this.width = 122,
   });
+
+  final double width;
 
   /// Your own titles, shown as posters alone unless something is wrong.
   final bool plain;
@@ -284,7 +292,6 @@ class PosterRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const width = 122.0;
     return SizedBox(
       height: width * 1.5 + _metaHeight(context, plain: plain),
       child: ListView.separated(
@@ -304,7 +311,7 @@ class PosterRail extends StatelessWidget {
   }
 }
 
-/// Three-across poster grid, scrolling above the navigation bar.
+/// Three-across poster grid, scrolling under the bars.
 class PosterGrid extends StatelessWidget {
   const PosterGrid({
     super.key,
@@ -332,6 +339,9 @@ class PosterGrid extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+            ),
             if (header != null) SliverToBoxAdapter(child: header),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(

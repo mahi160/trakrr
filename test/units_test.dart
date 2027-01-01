@@ -17,6 +17,15 @@ import 'package:trakrr/settings.dart';
 import 'fakes.dart';
 
 void main() {
+  test("a server's time left reads as words", () {
+    expect(timeLeft('00:12:04'), '12 min left');
+    expect(timeLeft('02:03:00'), '2 h 3 min left');
+    expect(timeLeft('1.04:00:00'), '1 d 4 h left');
+    expect(timeLeft('00:00:40'), 'under a minute left');
+    expect(timeLeft('00:00:00'), isNull);
+    expect(timeLeft('soon'), isNull);
+  });
+
   var time = DateTime(2026, 3, 10, 9);
   DateTime clock() => time;
   setUp(() => time = DateTime(2026, 3, 10, 9));

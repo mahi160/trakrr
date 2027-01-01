@@ -6,6 +6,7 @@ import '../data.dart';
 import '../media.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../glass.dart';
 
 /// Searches Radarr and Sonarr together as you type.
 class SearchScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class SearchScreen extends StatefulWidget {
     required this.focus,
     required this.kind,
     required this.onOpen,
+    this.actions = const [],
   });
 
   final Services services;
@@ -23,6 +25,7 @@ class SearchScreen extends StatefulWidget {
   final FocusNode focus;
   final ValueNotifier<Kind> kind;
   final void Function(Media) onOpen;
+  final List<Widget> actions;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -70,49 +73,70 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     // The results on screen are still those of what was typed before.
     final pending = _term.length >= 2 && widget.query.text.trim() != _term;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: TextField(
-            controller: widget.query,
-            focusNode: widget.focus,
-            autofocus: widget.query.text.isEmpty,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _search(),
-            decoration: InputDecoration(
-              hintText: 'Search shows and movies',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: widget.query.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        widget.query.clear();
-                        _search();
-                      },
-                    ),
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: GlassBar(
+        'Search',
+        actions: widget.actions,
+        // Stays put: it is what the page is for.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(72),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                controller: widget.query,
+                focusNode: widget.focus,
+                autofocus: widget.query.text.isEmpty,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _search(),
+                decoration: InputDecoration(
+                  hintText: 'Search shows and movies',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: widget.query.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            widget.query.clear();
+                            _search();
+                          },
+                        ),
+                ),
+              ),
             ),
           ),
         ),
-        KindBar(
-          value: widget.kind.value,
-          onChanged: (k) => widget.kind.value = k,
+      ),
+      body: IgnorePointer(
+        ignoring: pending,
+        child: Opacity(
+          opacity: pending ? 0.4 : 1,
+          child: Builder(builder: _results),
         ),
-        Expanded(
-          child: IgnorePointer(
-            ignoring: pending,
-            child: Opacity(opacity: pending ? 0.4 : 1, child: _results()),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _results() {
+  Widget _results(BuildContext context) {
+    final kinds = KindBar(
+      value: widget.kind.value,
+      onChanged: (k) => widget.kind.value = k,
+    );
+    // The kinds scroll with what they filter, and are there before it is.
+    Widget still(Widget child) => Padding(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+      child: Column(
+        children: [
+          kinds,
+          Expanded(child: child),
+        ],
+      ),
+    );
     if (_term.length < 2) {
-      return const Message('Type a title to find something to add.');
+      return still(const Message('Type a title to find something to add.'));
     }
     return Loader<SearchResult>(
       key: ValueKey((_term, _attempt)),
@@ -126,6 +150,7 @@ class _SearchScreenState extends State<SearchScreen> {
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              kinds,
               Errors(found.errors),
               if (found.away.isNotEmpty)
                 Padding(

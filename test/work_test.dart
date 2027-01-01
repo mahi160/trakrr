@@ -207,6 +207,8 @@ void main() {
     );
     await tester.tap(tabButton('Library'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Free up space'));
     await tester.pumpAndSettle();
     // Tall enough for every row.

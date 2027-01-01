@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'downloads.dart';
 import 'free_space.dart';
+import '../glass.dart';
+import 'history.dart';
 
 /// What the servers are doing, what is wrong with them and how full they are.
 class ActivityScreen extends StatefulWidget {
@@ -68,7 +70,21 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Activity')),
+      extendBodyBehindAppBar: true,
+      appBar: GlassBar(
+        'Activity',
+        actions: [
+          if (services.jellyfin.configured)
+            IconButton(
+              tooltip: 'History',
+              icon: const Icon(Icons.history),
+              onPressed: () => push(
+                context,
+                (_) => HistoryScreen(services: services, onOpen: widget.onOpen),
+              ),
+            ),
+        ],
+      ),
       body: Synced(
         resources: [...services.queues, ...services.healths],
         onRefresh: _loadDisks,
@@ -119,9 +135,7 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
           // A long queue only builds the cards near the screen.
           return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
-            ),
+            padding: pagePadding(context),
             itemCount: above.length + downloads.length + below.length,
             itemBuilder: (context, i) {
               if (i < above.length) return above[i];

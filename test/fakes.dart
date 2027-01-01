@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trakrr/device.dart';
+import 'package:trakrr/glass.dart';
 import 'package:trakrr/main.dart';
 import 'package:trakrr/queue.dart';
 import 'package:trakrr/store.dart';
@@ -63,6 +64,10 @@ class FakeDevice implements Device {
   bool denyNotify = false;
   var asked = 0;
   var releases = '';
+  void Function(String text)? share;
+
+  @override
+  void onShared(void Function(String text) handle) => share = handle;
 
   @override
   Future<void> watchQueue(bool waiting) async {
@@ -71,9 +76,10 @@ class FakeDevice implements Device {
   }
 
   @override
-  Future<void> askToNotify() async {
+  Future<bool> askToNotify() async {
     asked++;
     if (denyNotify) throw PlatformException(code: 'denied');
+    return true;
   }
 
   @override
@@ -157,6 +163,14 @@ class FakeServers {
 
   /// The status a lookup of a term fails with.
   final lookupErrors = <String, int>{};
+
+  /// Whether the film in Radarr's calendar is downloaded.
+  var releasedFilmHere = true;
+
+  /// What Radarr's discovery lists hold.
+  var discovered = <Map<String, dynamic>>[
+    {'title': 'Hot Film', 'tmdbId': 60, 'isTrending': true},
+  ];
   final movies = <Map<String, dynamic>>[
     {
       'id': 5,
@@ -189,6 +203,10 @@ class FakeServers {
   List<Map<String, dynamic>>? episodeCalendar;
   var history = <Map<String, dynamic>>[];
   var offers = <Map<String, dynamic>>[];
+
+  /// What Sonarr's and Radarr's own history has since a date.
+  var sonarrEvents = <Map<String, dynamic>>[];
+  var radarrEvents = <Map<String, dynamic>>[];
   var episodeFiles = <Map<String, dynamic>>[];
 
   /// Which of a show's episodes Jellyfin marks watched.
@@ -382,6 +400,17 @@ class FakeServers {
           ],
         });
       }
+      if (url.path == '/3/find/tt0000060') {
+        return json({
+          'movie_results': [
+            {'id': 60, 'title': 'Hot Film', 'release_date': '2025-01-01'},
+          ],
+          'tv_results': <Object>[],
+        });
+      }
+      if (url.path.startsWith('/3/find/')) {
+        return json({'movie_results': <Object>[], 'tv_results': <Object>[]});
+      }
       if (url.path == '/3/search/tv') {
         return json({'results': <Object>[]});
       }
@@ -450,6 +479,7 @@ class FakeServers {
     if (request.method != 'GET') return _write(request, path, sonarr);
     return switch (path) {
       'system/status' => json({'appName': sonarr ? 'Sonarr' : 'Radarr'}),
+      'history/since' => json(sonarr ? sonarrEvents : radarrEvents),
       'calendar' when sonarr && episodeCalendar != null => json(
         episodeCalendar!,
       ),
@@ -470,7 +500,7 @@ class FakeServers {
           'inCinemas': '2025-11-01T00:00:00Z',
           'digitalRelease': '2026-03-11T00:00:00Z',
           'physicalRelease': null,
-          'hasFile': true,
+          'hasFile': releasedFilmHere,
         },
       ]),
       'series' => json(shows),
@@ -511,9 +541,7 @@ class FakeServers {
       'movie/lookup' => json([
         {'title': 'Hot Film', 'tmdbId': 60, 'year': 2025},
       ]),
-      'importlist/movie' => json([
-        {'title': 'Hot Film', 'tmdbId': 60, 'isTrending': true},
-      ]),
+      'importlist/movie' => json(discovered),
       'qualityprofile' => json([
         {'id': 4, 'name': 'HD-1080p'},
         {'id': 6, 'name': 'Ultra-HD'},
@@ -590,3 +618,37 @@ Future<void> startApp(
 Finder tabButton(String tab) => NavBar.tabs.any((t) => t.$1 == tab)
     ? find.descendant(of: find.byType(NavBar), matching: find.text(tab))
     : find.byTooltip(tab);
+
+/// Scrolls [target] to the middle: the edges of a page are under glass.
+Future<void> centre(WidgetTester tester, Finder target) =>
+    Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+
+/// Opens the page of one thing to connect, from anywhere in Settings.
+Future<void> settingsPage(WidgetTester tester, String name) async {
+  Finder titled(String title) =>
+      find.descendant(of: find.byType(GlassBar), matching: find.text(title));
+  if (titled('Settings').evaluate().isEmpty) {
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+  }
+  await centre(tester, find.text(name));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+  expect(titled(name), findsOneWidget);
+}
+
+/// Scrolls until [target] can be tapped, for what sits below the fold.
+Future<void> reveal(WidgetTester tester, Finder target) async {
+  if (target.hitTestable().evaluate().isNotEmpty) return;
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  } else {
+    await centre(tester, target);
+  }
+  await tester.pumpAndSettle();
+}

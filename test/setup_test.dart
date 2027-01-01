@@ -70,7 +70,7 @@ void main() {
   );
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.ensureVisible(finder.first);
+    await centre(tester, finder.first);
     await tester.pumpAndSettle();
     await tester.tap(finder.first);
     await tester.pumpAndSettle();
@@ -88,7 +88,7 @@ void main() {
 
   Future<void> enter(WidgetTester tester, String label, String value) async {
     final field = find.widgetWithText(TextField, label);
-    await tester.ensureVisible(field);
+    await centre(tester, field);
     await tester.enterText(field, value);
     await tester.pump();
   }
@@ -181,6 +181,7 @@ void main() {
     servers.jellyfinIds['other'] = 'second';
     await start(tester);
     await open(tester, 'Settings');
+    await settingsPage(tester, 'Jellyfin');
     servers.requests.clear();
 
     // The same server by another name keeps the sign-in.
@@ -188,7 +189,7 @@ void main() {
     await tap(tester, find.text('Save'));
     expect((await Settings.load())['jellyfinToken'], 'j-token');
 
-    await open(tester, 'Settings');
+    await settingsPage(tester, 'Jellyfin');
     await enter(tester, 'Jellyfin address', 'other:8096');
     await tap(tester, find.text('Save'));
     final saved = await Settings.load();
@@ -207,6 +208,7 @@ void main() {
     configure({...arr, ...jellyfin});
     await start(tester);
     await open(tester, 'Settings');
+    await settingsPage(tester, 'Jellyfin');
     await enter(tester, 'Jellyfin address', 'other:8096');
     await tap(tester, find.text('Sign out'));
 
@@ -219,11 +221,12 @@ void main() {
   testWidgets('a late sign-in is dropped (B11)', (tester) async {
     await start(tester);
     await open(tester, 'Settings');
+    await settingsPage(tester, 'Jellyfin');
     await enter(tester, 'Jellyfin address', 'home:8096');
     await tap(tester, find.text('Use a password instead'));
     Future<Completer<void>> signIn() async {
       final answer = servers.stalls['AuthenticateByName'] = Completer<void>();
-      await tester.ensureVisible(find.text('Sign in'));
+      await centre(tester, find.text('Sign in'));
       await tester.tap(find.text('Sign in'));
       await frames(tester);
       return answer;
@@ -241,21 +244,19 @@ void main() {
     await nobody(answer);
 
     answer = await signIn();
-    await tester.ensureVisible(find.text('Use Quick Connect instead'));
+    await centre(tester, find.text('Use Quick Connect instead'));
     await tester.tap(find.text('Use Quick Connect instead'));
     await nobody(answer);
 
-    // One that is wanted keeps what else was being typed meanwhile.
-    await tester.ensureVisible(find.text('Use a password instead'));
+    // One that is wanted is kept.
+    await centre(tester, find.text('Use a password instead'));
     await tester.tap(find.text('Use a password instead'));
     await tester.pump();
     answer = await signIn();
-    await enter(tester, 'Sonarr address', 'draft:8989');
     answer.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('Signed in as'), findsOneWidget);
-    expect(find.text('draft:8989'), findsOneWidget);
-    expect((await Settings.load())['sonarrUrl'], 'home:8989');
+    expect((await Settings.load())['jellyfinToken'], 'j-token');
   });
 
   testWidgets('Back drops a lookup still under way (B12)', (tester) async {
@@ -274,7 +275,7 @@ void main() {
           )
           .first,
     );
-    await tester.ensureVisible(similar);
+    await centre(tester, similar);
     await tester.pumpAndSettle();
     servers.stallLookup = Completer<void>();
     await tester.tap(similar);
@@ -395,6 +396,39 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('what is typed and not saved goes with its page', (tester) async {
+    await start(tester);
+    await open(tester, 'Settings');
+    expect(find.text('Connected'), findsNWidgets(2));
+    await settingsPage(tester, 'Sonarr');
+    await enter(tester, 'Sonarr address', 'draft:8989');
+
+    // The phone's Back closes the page before it leaves Settings.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Check for updates'), findsOneWidget);
+
+    await settingsPage(tester, 'Radarr');
+    await tap(tester, find.text('Save'));
+    expect((await Settings.load())['sonarrUrl'], 'home:8989');
+    await settingsPage(tester, 'Sonarr');
+    expect(find.text('draft:8989'), findsNothing);
+
+    await tap(tester, find.byTooltip('Back'));
+    await tap(tester, find.byTooltip('Back'));
+    expect(find.text('Trakrr'), findsOneWidget);
+  });
+
+  testWidgets('Settings says when a server does not answer', (tester) async {
+    servers.down.add('7878');
+    await start(tester);
+    await open(tester, 'Settings');
+
+    expect(find.text('Connected'), findsOneWidget);
+    expect(find.textContaining('Radarr'), findsWidgets);
+    expect(find.text('Not set up'), findsNWidgets(2));
+  });
+
   test('which addresses are accepted (B14)', () {
     for (final input in [
       '',
@@ -422,9 +456,10 @@ void main() {
   testWidgets('a bad address is named and not saved (B14)', (tester) async {
     await start(tester);
     await open(tester, 'Settings');
+    await settingsPage(tester, 'Sonarr');
+    expect(find.text('Plain HTTP: not encrypted'), findsOneWidget);
     await enter(tester, 'Sonarr address', 'http://me:secret@home:8989');
     expect(find.textContaining('Leave the user name'), findsOneWidget);
-    expect(find.text('Plain HTTP: not encrypted'), findsWidgets);
     await tap(tester, find.text('Save'));
 
     expect((await Settings.load())['sonarrUrl'], 'home:8989');
@@ -447,6 +482,7 @@ void main() {
       played('Undated Film'),
     ];
     await start(tester);
+    await tap(tester, find.byTooltip('Activity'));
     await tap(tester, find.byTooltip('History'));
 
     expect(find.text('201'), findsNWidgets(2)); // Films and hours.
@@ -487,6 +523,8 @@ void main() {
     servers.undeletable.addAll(['11', '12']);
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Free up space'));
     tester.view.physicalSize = const Size(960, 1800);
     tester.platformDispatcher.textScaleFactorTestValue = 2;

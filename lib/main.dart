@@ -28,6 +28,11 @@ import 'store.dart';
 import 'theme.dart';
 import 'updater.dart';
 import 'widgets.dart';
+import 'motion.dart';
+import 'screens/tab_actions.dart';
+import 'hidden.dart';
+import 'screens/add_sheet.dart';
+import 'shared.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,12 +77,14 @@ class _TrakrrAppState extends State<TrakrrApp> {
   // Above the navigator, so pushed pages see these too.
   final _marks = ValueNotifier(Marks.empty);
   final _opening = ValueNotifier(false);
+  final _hold = ValueNotifier<void Function(Media)?>(null);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void dispose() {
     _marks.dispose();
     _opening.dispose();
+    _hold.dispose();
     super.dispose();
   }
 
@@ -88,45 +95,49 @@ class _TrakrrAppState extends State<TrakrrApp> {
       client: widget.client,
       child: Marked(
         notifier: _marks,
-        child: MaterialApp(
-          title: 'Trakrr',
-          theme: buildTheme(),
-          scaffoldMessengerKey: _messenger,
-          builder: (context, child) => AnnotatedRegion(
-            value: SystemUiOverlayStyle.light.copyWith(
-              statusBarColor: Colors.transparent,
-              systemNavigationBarColor: Colors.transparent,
-              systemNavigationBarIconBrightness: Brightness.light,
-              systemNavigationBarContrastEnforced: false,
-            ),
-            child: Stack(
-              children: [
-                child!,
-                // Looking a title up can take a while, from any page.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: MediaQuery.paddingOf(context).top,
-                  child: ValueListenableBuilder(
-                    valueListenable: _opening,
-                    builder: (context, opening, _) => opening
-                        ? const LinearProgressIndicator()
-                        : const SizedBox.shrink(),
+        child: PosterHold(
+          handler: _hold,
+          child: MaterialApp(
+            title: 'Trakrr',
+            theme: buildTheme(),
+            scaffoldMessengerKey: _messenger,
+            builder: (context, child) => AnnotatedRegion(
+              value: SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarIconBrightness: Brightness.light,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              child: Stack(
+                children: [
+                  child!,
+                  // Looking a title up can take a while, from any page.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: MediaQuery.paddingOf(context).top,
+                    child: ValueListenableBuilder(
+                      valueListenable: _opening,
+                      builder: (context, opening, _) => opening
+                          ? const LinearProgressIndicator()
+                          : const SizedBox.shrink(),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          home: Shell(
-            client: widget.client,
-            store: widget.store,
-            queueStore: widget.queueStore,
-            device: widget.device,
-            version: widget.version,
-            now: widget.now,
-            marks: _marks,
-            opening: _opening,
-            messenger: _messenger,
+            home: Shell(
+              client: widget.client,
+              store: widget.store,
+              queueStore: widget.queueStore,
+              device: widget.device,
+              version: widget.version,
+              now: widget.now,
+              marks: _marks,
+              opening: _opening,
+              hold: _hold,
+              messenger: _messenger,
+            ),
           ),
         ),
       ),
@@ -153,6 +164,7 @@ class Shell extends StatefulWidget {
     required this.now,
     required this.marks,
     required this.opening,
+    required this.hold,
     required this.messenger,
   });
 
@@ -164,6 +176,7 @@ class Shell extends StatefulWidget {
   final DateTime Function() now;
   final ValueNotifier<Marks> marks;
   final ValueNotifier<bool> opening;
+  final ValueNotifier<void Function(Media)?> hold;
   final GlobalKey<ScaffoldMessengerState> messenger;
 
   @override
@@ -189,6 +202,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
   // Tabs are built on first visit, so nothing loads before it is needed.
   final _visited = {0};
+
+  /// The open page of Settings, and how often Settings has been come to.
+  final _settingsSection = ValueNotifier<String?>(null);
+  var _settingsVisits = 0;
+  final _hidden = Hidden();
+  // Adds begun by holding a poster.
+  final _adding = Changes();
+  // What was shared with the app and not yet looked at.
+  String? _shared;
   // Bumping this rebuilds the tabs around new settings.
   int _version = 0;
   late final _queue = AddQueue(widget.queueStore);
@@ -233,6 +255,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         // A widget write that failed is tried again.
         if (_upcoming == null && _services != null) _publish();
       }
+    });
+    _hidden.load();
+    widget.hold.value = _quickAdd;
+    widget.device.onShared((text) {
+      _shared = text;
+      _takeShared();
     });
     _start();
     _updater.check();
@@ -289,6 +317,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       diagnose('queue load', e);
     }
     _apply(settings);
+    unawaited(_takeShared());
     await _send();
   }
 
@@ -301,6 +330,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _queue.dispose();
     _query.dispose();
     _searchFocus.dispose();
+    _settingsSection.dispose();
+    _hidden.dispose();
+    _adding.dispose();
     _searchKind.dispose();
     super.dispose();
   }
@@ -396,9 +428,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (more) {
       if (!_asked) {
         _asked = true;
-        widget.device.askToNotify().catchError(
-          (Object e) => diagnose('notification permission', e),
-        );
+        unawaited(_askToNotify());
       }
       // Not from inside the change that is being reported.
       scheduleMicrotask(_send);
@@ -416,10 +446,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (_services != null) _publish();
   }
 
+  Future<void> _askToNotify() async {
+    try {
+      await widget.device.askToNotify();
+    } catch (e) {
+      diagnose('notification permission', e);
+    }
+  }
+
   /// Sets up or cancels the background task, one change at a time.
   void _schedule() {
     _scheduling = _scheduling.then((_) async {
-      final wanted = _queue.pending;
+      final wanted = _queue.pending || (_settings?['notify'] ?? '').isNotEmpty;
       // An unreadable queue may still hold something.
       if (wanted == _watching || !wanted && _queue.failure != null) return;
       try {
@@ -517,6 +555,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       queue: _queue,
       version: widget.version,
       now: widget.now,
+      hidden: _hidden,
     );
     final previous = _services;
     if (previous != null &&
@@ -530,6 +569,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _version++;
     });
     _marked = _released = const [];
+    _schedule();
     _queue.resume();
     _sources = Listenable.merge([
       ...services.libraries,
@@ -563,14 +603,21 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (tab == _search && _tab == _search) _searchFocus.requestFocus();
     if (tab != _search) _searchFocus.unfocus();
     _services?.refreshStale();
+    if (tab == _settingsTab && _tab != _settingsTab) {
+      // A fresh page each time, so what it says of the servers is current.
+      _settingsVisits++;
+      _settingsSection.value = null;
+    }
     setState(() {
       _tab = tab;
       _visited.add(tab);
     });
   }
 
-  Future<void> _open(Media tapped) async {
-    if (widget.opening.value) return;
+  /// The server's copy of [tapped]: null once it is no longer wanted, and with
+  /// nothing [found] when no title has its id.
+  Future<({Media? found})?> _lookUp(Media tapped) async {
+    if (widget.opening.value) return null;
     // Otherwise the keyboard returns when the title page closes.
     FocusManager.instance.primaryFocus?.unfocus();
     final services = _services!;
@@ -590,38 +637,145 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       media = await services.resolve(tapped);
     } catch (e) {
       if (!left()) messenger.showSnackBar(SnackBar(content: Text('$e')));
-      return;
+      return null;
     } finally {
       if (mounted) widget.opening.value = false;
     }
-    if (left()) return;
+    return left() ? null : (found: media);
+  }
+
+  /// Lets the user choose from a title search.
+  void _showSearch(String words, {Kind kind = Kind.all}) {
+    _query.text = words;
+    _searchKind.value = kind;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _select(_search);
+  }
+
+  static Kind _kindOf(Media m) => m.isMovie ? Kind.movies : Kind.shows;
+
+  Future<void> _open(Media tapped) async {
+    final flight = takeFlight();
+    final answer = await _lookUp(tapped);
+    if (answer == null || !mounted) return;
+    final media = answer.found;
     if (media == null) {
-      // No id match: let the user choose from a title search.
-      _query.text = tapped.title;
-      _searchKind.value = tapped.isMovie ? Kind.movies : Kind.shows;
-      navigator.popUntil((route) => route.isFirst);
-      _select(_search);
-      return;
+      return _showSearch(tapped.title, kind: _kindOf(tapped));
     }
+    final services = _services!;
     unawaited(
-      navigator.push(
+      Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              DetailsScreen(media: media!, services: services, onOpen: _open),
+          builder: (_) => DetailsScreen(
+            media: media,
+            services: services,
+            onOpen: _open,
+            flight: flight,
+          ),
         ),
+      ),
+    );
+  }
+
+  /// Adding without the title page, for a poster held down.
+  Future<void> _quickAdd(Media tapped) async {
+    final services = _services;
+    if (services == null || !services.configured) return;
+    unawaited(HapticFeedback.mediumImpact());
+    final answer = await _lookUp(tapped);
+    if (answer == null || !mounted) return;
+    final media = answer.found;
+    if (media == null) {
+      return _showSearch(tapped.title, kind: _kindOf(tapped));
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    if (media.inLibrary) return say('${media.title} is in your library.');
+    if (_queue.of(media) != null) {
+      return say('${media.title} is already waiting to be added.');
+    }
+    _adding.messenger = messenger;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheet) => AddSheet(
+        media: media,
+        services: services,
+        changes: _adding,
+        onHide: tapped.tmdbId == 0
+            ? null
+            : () {
+                Navigator.pop(sheet);
+                _hidden.add(tapped);
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text('Hidden ${media.title}'),
+                      // Goes by itself, action or not.
+                      persist: false,
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () => _hidden.remove(tapped),
+                      ),
+                    ),
+                  );
+              },
+      ),
+    );
+  }
+
+  /// Opens what was shared with the app, once there is a server to ask.
+  Future<void> _takeShared() async {
+    final text = _shared;
+    final services = _services;
+    if (text == null || services == null || !services.configured) return;
+    _shared = null;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    final link = parseShared(text);
+    Media? media;
+    widget.opening.value = true;
+    try {
+      media = await services.shared(link);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) widget.opening.value = false;
+    }
+    if (!mounted) return;
+    if (media != null) return _open(media);
+    if (link.words.isNotEmpty) return _showSearch(link.words);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('No film or show found in what was shared.'),
       ),
     );
   }
 
   Widget _page(int tab, Services services) {
     final key = ValueKey(_version);
+    final actions = tabActions(
+      services: services,
+      onOpen: _open,
+      onSettings: () => _select(_settingsTab),
+    );
     if (tab == _settingsTab) {
       return SettingsScreen(
+        key: ValueKey(_settingsVisits),
+        section: _settingsSection,
         settings: _settings!,
         client: widget.client,
         store: widget.store,
         queue: _queue,
         updater: _updater,
+        device: widget.device,
+        now: widget.now,
+        hidden: _hidden,
         onSaved: _saved,
         onBack: () => _select(0),
       );
@@ -629,13 +783,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     return switch (tab) {
       _discover => DiscoverScreen(
         key: key,
+        actions: actions,
         services: services,
         onOpen: _open,
         onSettings: () => _select(_settingsTab),
       ),
-      _library => LibraryScreen(key: key, services: services, onOpen: _open),
+      _library => LibraryScreen(
+        key: key,
+        actions: actions,
+        services: services,
+        onOpen: _open,
+      ),
       _search => SearchScreen(
         key: key,
+        actions: actions,
         services: services,
         query: _query,
         focus: _searchFocus,
@@ -644,12 +805,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ),
       _ => HomeScreen(
         key: key,
+        actions: actions,
         services: services,
         now: widget.now,
         onOpen: _open,
         updater: _updater,
         active: _tab == 0,
-        onSettings: () => _select(_settingsTab),
+        onDiscover: () => _select(_discover),
       ),
     };
   }
@@ -693,11 +855,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(0);
+        if (didPop) return;
+        if (_tab == _settingsTab && _settingsSection.value != null) {
+          _settingsSection.value = null;
+        } else {
+          _select(0);
+        }
       },
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
+        // Pages run under the glass of the bar.
+        extendBody: true,
+        body: FadeOnChange(
+          value: _tab,
           child: IndexedStack(
             index: _tab,
             children: [

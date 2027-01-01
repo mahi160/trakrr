@@ -6,6 +6,8 @@ import '../models.dart';
 import '../resource.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../glass.dart';
+import '../skeleton.dart';
 
 typedef _Gap = ({FilmSet set, List<Media> missing});
 
@@ -28,9 +30,11 @@ class CollectionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = services.library(movies: true);
     return Scaffold(
-      appBar: AppBar(title: const Text('Collections')),
+      extendBodyBehindAppBar: true,
+      appBar: const GlassBar('Collections'),
       body: Synced(
         resources: [services.collections, library],
+        placeholder: const PosterSkeleton(),
         builder: (context, errors) {
           final owned = {
             for (final m in library.data ?? const <Media>[]) m.tmdbId,
@@ -73,9 +77,7 @@ class CollectionsScreen extends StatelessWidget {
           }
           return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
-            ),
+            padding: pagePadding(context),
             itemCount: sets.length,
             itemBuilder: (context, i) {
               final (:set, :missing) = sets[i];

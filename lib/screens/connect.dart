@@ -106,13 +106,24 @@ List<Widget> addressFields(
       hint: '100.x.y.z:$port',
       address: true,
     ),
-    const Padding(
-      padding: EdgeInsets.only(bottom: 12),
-      child: Text(
-        'With both, the encrypted address is used. The plain one is used if '
-        'that does not answer, or takes 1.5 seconds longer.',
-        style: TextStyle(color: muted, fontSize: 12),
-      ),
+    // Only once there are two to choose between.
+    ListenableBuilder(
+      listenable: Listenable.merge([
+        fields['${prefix}Url'],
+        fields['${prefix}AltUrl'],
+      ]),
+      builder: (_, _) =>
+          fields['${prefix}Url']!.text.trim().isEmpty ||
+              fields['${prefix}AltUrl']!.text.trim().isEmpty
+          ? const SizedBox.shrink()
+          : const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'With both, the encrypted address is used. The plain one is '
+                'used if that does not answer, or takes 1.5 seconds longer.',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+            ),
     ),
   ];
 }

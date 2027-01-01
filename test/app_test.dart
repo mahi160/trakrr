@@ -55,6 +55,7 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    await reveal(tester, find.text(text).first);
     await tester.tap(find.text(text).first);
     await tester.pumpAndSettle();
   }
@@ -110,11 +111,12 @@ void main() {
   ) async {
     await start(tester);
     await open(tester, 'Settings');
+    await settingsPage(tester, 'Jellyfin');
     final address = find.widgetWithText(TextField, 'Jellyfin address');
-    await tester.ensureVisible(address);
+    await centre(tester, address);
     await tester.enterText(address, 'home:8096');
     Future<void> press(String text) async {
-      await tester.ensureVisible(find.text(text));
+      await centre(tester, find.text(text));
       await tapText(tester, text);
     }
 
@@ -146,15 +148,12 @@ void main() {
     configure(signedIn);
     await start(tester);
 
+    // Watching comes after what is new and coming, further down.
+    await reveal(tester, find.text('S1 • E3 - On Screen'));
     expect(find.text('Now playing'), findsOneWidget);
     expect(find.text('sifat on TV'), findsOneWidget);
     expect(find.text('S1 • E3 - On Screen'), findsOneWidget);
-    // Watching comes after what Sonarr and Radarr have, further down.
-    await tester.scrollUntilVisible(
-      find.text('S1 • E1 - Half Done'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await reveal(tester, find.text('S1 • E1 - Half Done'));
     expect(find.text('Continue watching'), findsOneWidget);
     // The next episode follows in the same row.
     expect(find.text('S1 • E2 - Up Next'), findsOneWidget);
@@ -186,10 +185,12 @@ void main() {
   });
 
   testWidgets('home shows releases by day and the library', (tester) async {
+    servers.releasedFilmHere = false;
     await start(tester);
 
     // An episode has a time of day; a film's release has only a day.
-    expect(find.textContaining(RegExp(r'^Today, \d+:\d\d')), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d+:\d\d')), findsOneWidget);
     expect(find.text('S2 • E3 - Pilot Light'), findsOneWidget);
     expect(find.text('Tomorrow'), findsOneWidget);
     expect(find.text('Digital release'), findsOneWidget);
@@ -197,6 +198,56 @@ void main() {
     expect(find.text('In cinemas'), findsNothing);
     expect(find.text('Recently added'), findsOneWidget);
     expect(find.text('Owned Film'), findsOneWidget);
+  });
+
+  testWidgets('coming up is one release a show, not yet downloaded', (
+    tester,
+  ) async {
+    Map<String, dynamic> episode(int number, String day, {bool has = false}) =>
+        {
+          'seasonNumber': 1,
+          'episodeNumber': number,
+          'title': 'Part',
+          'airDateUtc': '${day}T12:00:00Z',
+          'hasFile': has,
+          'series': {'id': 7, 'title': 'Weekly Show'},
+        };
+    servers.episodeCalendar = [
+      episode(1, '2026-03-10', has: true),
+      episode(2, '2026-03-11'),
+      episode(3, '2026-03-18'),
+    ];
+    await start(tester);
+
+    expect(find.text('S1 • E2 - Part'), findsOneWidget);
+    expect(find.text('S1 • E1 - Part'), findsNothing);
+    expect(find.text('S1 • E3 - Part'), findsNothing);
+
+    // The Releases page still has them all.
+    await tapText(tester, 'Coming up');
+    for (final number in [1, 2, 3]) {
+      expect(find.textContaining('S1 • E$number - Part'), findsOneWidget);
+    }
+  });
+
+  testWidgets('a downloaded release is not coming up', (tester) async {
+    await start(tester);
+
+    expect(find.text('S2 • E3 - Pilot Light'), findsOneWidget);
+    expect(find.text('Digital release'), findsNothing);
+  });
+
+  testWidgets('only a tapped poster flies to its title page', (tester) async {
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'Owned Film');
+    DetailsScreen page() => tester.widget(find.byType(DetailsScreen));
+    final tag = page().flight;
+    expect(tag, isNotNull);
+    expect(
+      find.byWidgetPredicate((w) => w is Hero && w.tag == tag),
+      findsOneWidget,
+    );
   });
 
   testWidgets('one server down still shows the other', (tester) async {
@@ -222,6 +273,29 @@ void main() {
 
     expect(find.text('Hot Show'), findsOneWidget);
     expect(find.text('Hot Film'), findsOneWidget);
+  });
+
+  testWidgets('home leads with trending titles that are not yet yours', (
+    tester,
+  ) async {
+    servers.discovered = [
+      {'title': 'Hot Film', 'tmdbId': 60, 'isTrending': true},
+      {'title': 'Had Film', 'tmdbId': 9, 'isTrending': true},
+    ];
+    servers.movies.first['tmdbId'] = 9;
+    await start(tester);
+
+    expect(find.text('Trending'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Trending')).dy,
+      lessThan(tester.getTopLeft(find.text('Coming up')).dy),
+    );
+    expect(find.text('Hot Film'), findsOneWidget);
+    expect(find.text('Had Film'), findsNothing);
+
+    await tapText(tester, 'Trending');
+    // Discover lists everything, owned or not.
+    expect(find.text('Had Film'), findsOneWidget);
   });
 
   testWidgets('a library title offers no Add button', (tester) async {
@@ -349,8 +423,9 @@ void main() {
     await start(tester);
 
     expect(find.textContaining('Cannot reach'), findsWidgets);
-    expect(find.text('Owned Film'), findsOneWidget);
     expect(find.text('Some Show'), findsWidgets);
+    await reveal(tester, find.text('Owned Film'));
+    expect(find.text('Owned Film'), findsOneWidget);
   });
 
   testWidgets('details show the file, cast and where to watch', (tester) async {
@@ -589,7 +664,7 @@ void main() {
     servers.shows.add(myShow());
     await start(tester);
     await tapText(tester, 'My Show');
-    await tester.ensureVisible(find.byTooltip('Season 2 options'));
+    await centre(tester, find.byTooltip('Season 2 options'));
     servers.stalls['PUT series/3'] = Completer<void>();
     Future<void> stopMonitoring(String season) async {
       await tester.tap(find.byTooltip('$season options'));
@@ -858,5 +933,77 @@ void main() {
       scrollable: page,
       maxScrolls: 100,
     );
+  });
+  testWidgets('a shared IMDb link opens its title', (tester) async {
+    configure({'tmdbKey': 'abc'});
+    await start(tester);
+
+    device.share!('https://www.imdb.com/title/tt0000060/');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    expect(find.text('Hot Film'), findsWidgets);
+  });
+
+  testWidgets('shared words are searched for', (tester) async {
+    await start(tester);
+
+    device.share!('Hot | Official Trailer\nhttps://youtu.be/x');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, 'Hot'), findsOneWidget);
+    expect(find.text('Hot Film'), findsOneWidget);
+  });
+
+  testWidgets('a held poster is added without its page', (tester) async {
+    await start(tester);
+
+    await tester.longPress(find.text('Hot Film'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsScreen), findsNothing);
+    await tapText(tester, 'Add to Radarr');
+
+    expect(servers.post.url.port, 7878);
+  });
+
+  testWidgets('a title not wanted leaves Trending until shown again', (
+    tester,
+  ) async {
+    await start(tester);
+
+    await tester.longPress(find.text('Hot Film'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Not interested');
+    expect(find.text('Hot Film'), findsNothing);
+
+    // Still after the app is started again.
+    await start(tester);
+    expect(find.text('Hot Film'), findsNothing);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Show hidden titles');
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hot Film'), findsOneWidget);
+  });
+
+  testWidgets('turning notifications on keeps the phone looking', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(device.watching, isFalse);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    await tapText(tester, 'Notifications');
+    expect(device.asked, 1);
+    expect(device.watching, isTrue);
+    expect((await Settings.load())['notify'], isNotEmpty);
+
+    await tapText(tester, 'Notifications');
+    expect(device.watching, isFalse);
+    expect((await Settings.load())['notify'], '');
   });
 }

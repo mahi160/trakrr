@@ -5,6 +5,7 @@ import '../media.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../glass.dart';
 
 /// What the indexers have for a movie, a season or an episode, to pick by hand.
 class ReleasesScreen extends StatefulWidget {
@@ -65,17 +66,10 @@ class _ReleasesScreenState extends State<ReleasesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Choose a release'),
-            Text(
-              [widget.media.title, ?widget.what].join(' • '),
-              style: const TextStyle(fontSize: 12, color: muted),
-            ),
-          ],
-        ),
+      extendBodyBehindAppBar: true,
+      appBar: GlassBar(
+        'Choose a release',
+        subtitle: [widget.media.title, ?widget.what].join(' • '),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(2),
           child: ListenableBuilder(
@@ -99,9 +93,7 @@ class _ReleasesScreenState extends State<ReleasesScreen> {
           return ListenableBuilder(
             listenable: _changes,
             builder: (context, _) => ListView.builder(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom + 16,
-              ),
+              padding: pagePadding(context),
               itemCount: offers.length,
               itemBuilder: (context, i) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

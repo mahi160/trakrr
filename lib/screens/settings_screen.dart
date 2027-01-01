@@ -3,7 +3,9 @@ import 'package:http/http.dart' as http;
 
 import '../api.dart';
 import '../data.dart';
+import '../glass.dart';
 import '../jellyfin.dart';
+import '../motion.dart';
 import '../queue.dart';
 import '../settings.dart';
 import '../store.dart';
@@ -12,8 +14,11 @@ import '../updater.dart';
 import '../widgets.dart';
 import 'connect.dart';
 import 'onboarding.dart';
+import '../device.dart';
+import '../diagnostics.dart';
+import '../hidden.dart';
 
-/// The Settings tab.
+/// Settings: a row for each thing to connect, and a page for its details.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -22,8 +27,12 @@ class SettingsScreen extends StatefulWidget {
     required this.store,
     required this.queue,
     required this.updater,
+    required this.device,
+    required this.now,
+    required this.hidden,
     required this.onSaved,
     required this.onBack,
+    required this.section,
   });
 
   final Settings settings;
@@ -31,12 +40,19 @@ class SettingsScreen extends StatefulWidget {
   final Store store;
   final AddQueue queue;
   final Updater updater;
+  final Device device;
+  final DateTime Function() now;
+  final Hidden hidden;
 
   /// Called once [Settings] are stored; [home] leaves this tab.
   final void Function(Settings settings, {bool home}) onSaved;
 
-  /// Leaves without saving.
+  /// Leaves Settings.
   final VoidCallback onBack;
+
+  /// Which details are open: a key of [_names], or null for the list. Held
+  /// outside, so the phone's Back can close them before leaving Settings.
+  final ValueNotifier<String?> section;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -49,6 +65,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   };
 
   bool _saving = false;
+
+  static const _names = {
+    'sonarr': 'Sonarr',
+    'radarr': 'Radarr',
+    'jellyfin': 'Jellyfin',
+    'tmdb': 'TMDB',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    widget.section.addListener(_moved);
+  }
+
+  /// What was typed and not saved goes when its page does.
+  void _moved() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    for (final key in Settings.keys) {
+      _fields[key]!.text = widget.settings[key];
+    }
+    setState(() {});
+  }
 
   /// Follows changes made elsewhere, keeping what is still being typed.
   @override
@@ -63,6 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    widget.section.removeListener(_moved);
     for (final field in _fields.values) {
       field.dispose();
     }
@@ -128,43 +167,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _saveSignIn();
   }
 
+  Future<void> _notify(bool on) async {
+    if (on) {
+      var allowed = false;
+      try {
+        allowed = await widget.device.askToNotify();
+      } catch (e) {
+        diagnose('notification permission', e);
+      }
+      if (!mounted) return;
+      if (!allowed) {
+        return _say(
+          'Notifications are blocked. Allow them for Trakrr in Android '
+          'settings.',
+        );
+      }
+    }
+    await _store(
+      Settings({
+        ...widget.settings.values,
+        'notify': on ? widget.now().toUtc().toIso8601String() : '',
+      }),
+    );
+  }
+
   Future<void> _checkForUpdates() async {
     final result = await widget.updater.check(manual: true);
     if (mounted) _say(result);
   }
 
+  /// Saves the open page's fields, and nothing else.
   Future<void> _save() async {
-    for (final prefix in ['sonarr', 'radarr', 'jellyfin']) {
-      if (addressProblem(_fields, prefix) case final problem?) {
+    final section = widget.section.value!;
+    if (section != 'tmdb') {
+      if (addressProblem(_fields, section) case final problem?) {
         return _say(problem);
       }
     }
     setState(() => _saving = true);
-    await _store(_current);
-    if (mounted) setState(() => _saving = false);
+    final kept = await _store(_only(section));
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (kept && widget.section.value == section) {
+      widget.section.value = null;
+      _say('${_names[section]} saved.');
+    }
   }
 
-  /// Signing in or out keeps only that, not whatever else is half typed.
-  Future<void> _saveSignIn() => _store(
-    Settings({
-      ...widget.settings.values,
-      for (final key in Settings.keys)
-        if (key.startsWith('jellyfin')) key: _current[key],
-    }),
-    home: false,
-  );
+  /// What is saved, with the fields starting [prefix] as they are now.
+  Settings _only(String prefix) => Settings({
+    ...widget.settings.values,
+    for (final key in Settings.keys)
+      if (key.startsWith(prefix)) key: _current[key],
+  });
 
-  Future<void> _store(Settings settings, {bool home = true}) async {
+  /// Signing in or out keeps only that, not whatever else is half typed.
+  Future<void> _saveSignIn() => _store(_only('jellyfin'));
+
+  /// True once saved as given; false if not, or if it signed out on the way.
+  Future<bool> _store(Settings settings) async {
     try {
-      await _persist(settings, home: home);
+      return !await _persist(settings, home: false);
     } catch (_) {
       if (mounted) _say('Could not save the settings.');
+      return false;
     }
   }
 
   /// Saves and applies [settings], running [saved] in between. A sign-in is not
   /// taken along to an address that may be another server.
-  Future<void> _persist(
+  Future<bool> _persist(
     Settings settings, {
     bool home = true,
     VoidCallback? saved,
@@ -185,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await next.save();
     saved?.call();
-    if (!mounted) return;
+    if (!mounted) return signedOut;
     widget.onSaved(next, home: home && !signedOut);
     if (signedOut) {
       _say(
@@ -193,6 +265,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'the same server.',
       );
     }
+    return signedOut;
   }
 
   static Set<String> _jellyfinAddresses(Settings s) => {
@@ -245,178 +318,292 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
   );
 
-  Widget _section(
-    String title,
-    IconData icon, {
-    required bool connected,
-    required List<Widget> children,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        border: Border.all(color: outline),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: accent),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (connected)
-                const Icon(
-                  Icons.check_circle,
-                  size: 18,
-                  color: accent,
-                  semanticLabel: 'Set up',
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ...children,
-        ],
-      ),
+  /// Reaches the saved server, throwing what is wrong.
+  Future<void> _reach(String section) async {
+    final saved = Services(
+      widget.settings,
+      widget.client,
+      store: widget.store,
+      queue: widget.queue,
+      version: widget.updater.version,
+    );
+    if (section == 'jellyfin') {
+      await saved.jellyfin.get(
+        'System/Info/Public',
+        null,
+        const Duration(seconds: 6),
+      );
+    } else {
+      await saved.arr(movies: section == 'radarr').test();
+    }
+  }
+
+  void _open(String section) => widget.section.value = section;
+
+  Widget _server(String section, IconData icon) {
+    final jellyfin = section == 'jellyfin';
+    final user = widget.settings['jellyfinUser'];
+    return _Row(
+      icon: icon,
+      title: _names[section]!,
+      onTap: () => _open(section),
+      detail: _saved(section, jellyfin ? 'Token' : 'Key')
+          ? _Reachable(
+              reach: () => _reach(section),
+              good: jellyfin && user.isNotEmpty
+                  ? 'Connected as $user'
+                  : 'Connected',
+            )
+          : const Text('Not set up'),
     );
   }
 
-  Widget _arr(String name, String prefix, int port, IconData icon) {
-    final movies = prefix == 'radarr';
-    return _section(
-      name,
-      icon,
-      connected: _saved(prefix, 'Key'),
-      children: [
-        ...arrFields(_fields, name, prefix, port),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () => _test(movies: movies),
-            icon: const Icon(Icons.wifi_tethering, size: 18),
-            label: Text('Test $name'),
+  List<Widget> _list() => [
+    _Group('Servers', [
+      _server('sonarr', Icons.live_tv_rounded),
+      _server('radarr', Icons.movie_filter_rounded),
+      _server('jellyfin', Icons.play_circle_rounded),
+    ]),
+    _Group('Show lists', [
+      _Row(
+        icon: Icons.auto_awesome_rounded,
+        title: 'TMDB',
+        detail: Text(
+          widget.settings['tmdbKey'].isEmpty ? 'Not set up' : 'Key saved',
+        ),
+        onTap: () => _open('tmdb'),
+      ),
+    ]),
+    UpdateCard(widget.updater, margin: const EdgeInsets.only(bottom: 16)),
+    _Group('App', [
+      if (_saved('sonarr', 'Key') || _saved('radarr', 'Key'))
+        _Row(
+          icon: Icons.notifications_none_rounded,
+          title: 'Notifications',
+          detail: const Text('When a download finishes or gets stuck'),
+          onTap: () => _notify(widget.settings['notify'].isEmpty),
+          trailing: Switch(
+            value: widget.settings['notify'].isNotEmpty,
+            onChanged: _notify,
           ),
         ),
+      if (widget.hidden.count > 0)
+        _Row(
+          icon: Icons.visibility_off_outlined,
+          title: 'Show hidden titles',
+          detail: Text('${widget.hidden.count} marked not interested'),
+          onTap: () async {
+            await widget.hidden.clear();
+            if (mounted) setState(() {});
+          },
+        ),
+      _Row(
+        icon: Icons.system_update_rounded,
+        title: 'Check for updates',
+        detail: Text('Version ${widget.updater.version}'),
+        onTap: _checkForUpdates,
+      ),
+      _Row(
+        icon: Icons.restart_alt_rounded,
+        title: 'Run setup again',
+        detail: const Text('Step through every connection'),
+        onTap: _setUpAgain,
+      ),
+    ]),
+  ];
+
+  List<Widget> _details(String section) {
+    final signedIn = _fields['jellyfinToken']!.text.isNotEmpty;
+    return [
+      ...switch (section) {
+        'sonarr' => arrFields(_fields, 'Sonarr', 'sonarr', 8989),
+        'radarr' => arrFields(_fields, 'Radarr', 'radarr', 7878),
+        'jellyfin' when signedIn => [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(
+              'Signed in as ${_fields['jellyfinUser']!.text}',
+              style: const TextStyle(color: muted),
+            ),
+          ),
+          ...addressFields(_fields, 'Jellyfin', 'jellyfin', 8096),
+        ],
+        'jellyfin' => [
+          JellyfinSignIn(
+            fields: _fields,
+            client: widget.client,
+            version: widget.updater.version,
+            onSignedIn: _saveSignIn,
+          ),
+        ],
+        _ => [
+          ServerField(
+            _fields['tmdbKey'],
+            'TMDB API key (for show lists)',
+            icon: Icons.key_outlined,
+            secret: true,
+          ),
+          Text(
+            'This product uses the TMDB API but is not endorsed or '
+            'certified by TMDB.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      },
+      const SizedBox(height: 12),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Save'),
+      ),
+      if (section == 'sonarr' || section == 'radarr') ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _test(movies: section == 'radarr'),
+          icon: const Icon(Icons.wifi_tethering, size: 18),
+          label: Text('Test ${_names[section]}'),
+        ),
       ],
-    );
+      if (section == 'jellyfin' && signedIn) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _saving ? null : _signOut,
+          icon: const Icon(Icons.logout, size: 18),
+          label: const Text('Sign out'),
+        ),
+      ],
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = _fields['jellyfinToken']!.text.isNotEmpty;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.paddingOf(context).bottom + 16,
+    final section = widget.section.value;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: GlassBar(
+        _names[section] ?? 'Settings',
+        onBack: section == null
+            ? widget.onBack
+            : () => widget.section.value = null,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: widget.onBack,
-              ),
-              const SizedBox(width: 4),
-              const Expanded(
-                child: Text(
-                  'Settings',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _arr('Sonarr', 'sonarr', 8989, Icons.live_tv_rounded),
-          _arr('Radarr', 'radarr', 7878, Icons.movie_filter_rounded),
-          _section(
-            'Jellyfin',
-            Icons.play_circle_rounded,
-            connected: signedIn && _saved('jellyfin', 'Token'),
-            children: signedIn
-                ? [
-                    Text(
-                      'Signed in as ${_fields['jellyfinUser']!.text}',
-                      style: const TextStyle(color: muted),
-                    ),
-                    const SizedBox(height: 12),
-                    ...addressFields(_fields, 'Jellyfin', 'jellyfin', 8096),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: _saving ? null : _signOut,
-                        icon: const Icon(Icons.logout, size: 18),
-                        label: const Text('Sign out'),
-                      ),
-                    ),
-                  ]
-                : [
-                    JellyfinSignIn(
-                      fields: _fields,
-                      client: widget.client,
-                      version: widget.updater.version,
-                      onSignedIn: _saveSignIn,
-                    ),
-                  ],
-          ),
-          _section(
-            'TMDB',
-            Icons.auto_awesome_rounded,
-            connected: widget.settings['tmdbKey'].isNotEmpty,
-            children: [
-              ServerField(
-                _fields['tmdbKey'],
-                'TMDB API key (for show lists)',
-                icon: Icons.key_outlined,
-                secret: true,
-              ),
-              Text(
-                'This product uses the TMDB API but is not endorsed or '
-                'certified by TMDB.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Save'),
-          ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _setUpAgain,
-            icon: const Icon(Icons.restart_alt),
-            label: const Text('Run setup again'),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Version ${widget.updater.version}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          UpdateCard(widget.updater),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              onPressed: _checkForUpdates,
-              child: const Text('Check for updates'),
+      body: FadeOnChange(
+        value: section ?? '',
+        // A scroll position of its own for each page.
+        child: Builder(
+          key: ValueKey(section),
+          builder: (context) => SingleChildScrollView(
+            padding:
+                pagePadding(context) + const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: section == null ? _list() : _details(section),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Rows that belong together, under their heading.
+class _Group extends StatelessWidget {
+  const _Group(this.title, this.rows);
+
+  final String title;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: accentText,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Column(
+            children: [
+              for (final (i, row) in rows.indexed) ...[
+                if (i > 0) const SizedBox(height: 2),
+                Material(color: surface, child: row),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.onTap,
+    this.trailing = const Icon(Icons.chevron_right, color: muted),
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget detail;
+  final VoidCallback onTap;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    leading: CircleAvatar(
+      backgroundColor: accent.withValues(alpha: 0.18),
+      foregroundColor: accentText,
+      child: Icon(icon, size: 20),
+    ),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: DefaultTextStyle.merge(
+      style: const TextStyle(color: muted, fontSize: 13),
+      child: detail,
+    ),
+    trailing: trailing,
+    onTap: onTap,
+  );
+}
+
+/// Asks the server once, and says how that went.
+class _Reachable extends StatefulWidget {
+  const _Reachable({required this.reach, required this.good});
+
+  final Future<void> Function() reach;
+  final String good;
+
+  @override
+  State<_Reachable> createState() => _ReachableState();
+}
+
+class _ReachableState extends State<_Reachable> {
+  late final Future<void> _answer = widget.reach();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _answer,
+    builder: (context, answer) {
+      if (answer.connectionState != ConnectionState.done) {
+        return const Text('Checking…');
+      }
+      return Text(
+        answer.hasError ? '${answer.error}' : widget.good,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: answer.hasError ? wanted : good),
+      );
+    },
+  );
 }

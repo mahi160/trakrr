@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'collections.dart';
 import 'free_space.dart';
+import '../glass.dart';
+import '../skeleton.dart';
 
 enum _Show { everything, downloaded, missing, unwatched }
 
@@ -17,10 +19,12 @@ class LibraryScreen extends StatefulWidget {
     super.key,
     required this.services,
     required this.onOpen,
+    this.actions = const [],
   });
 
   final Services services;
   final void Function(Media) onOpen;
+  final List<Widget> actions;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -68,76 +72,84 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _Show.missing: 'Missing',
       if (jellyfin) _Show.unwatched: 'Unwatched',
     };
-    return Column(
-      children: [
-        KindBar(
-          value: _kind,
-          onChanged: (k) => setState(() => _kind = k),
-          trailing: PopupMenuButton<_Sort>(
-            tooltip: 'Sort',
-            color: surface,
-            icon: const Icon(Icons.sort),
-            initialValue: _sort,
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: _Sort.added, child: Text('Newest first')),
-              PopupMenuItem(value: _Sort.name, child: Text('By name')),
-              PopupMenuItem(value: _Sort.size, child: Text('Biggest first')),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          child: TextField(
-            controller: _text,
-            decoration: const InputDecoration(
-              hintText: 'Filter your library',
-              prefixIcon: Icon(Icons.filter_list),
+    final controls = [
+      KindBar(
+        value: _kind,
+        onChanged: (k) => setState(() => _kind = k),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PopupMenuButton<_Sort>(
+              tooltip: 'Sort',
+              color: surface,
+              icon: const Icon(Icons.sort),
+              initialValue: _sort,
+              onSelected: (v) => setState(() => _sort = v),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: _Sort.added, child: Text('Newest first')),
+                PopupMenuItem(value: _Sort.name, child: Text('By name')),
+                PopupMenuItem(value: _Sort.size, child: Text('Biggest first')),
+              ],
             ),
-            onChanged: (v) => setState(() => _filter = v.trim().toLowerCase()),
-          ),
+            _tools(),
+          ],
         ),
-        Expanded(
-          child: Synced(
-            resources: [
-              ...widget.services.libraries,
-              if (jellyfin) widget.services.watched,
-            ],
-            builder: (context, errors) {
-              final items = _visible(widget.services.watchIndex);
-              return PosterGrid(
-                items: items,
-                onOpen: widget.onOpen,
-                library: true,
-                // The filters scroll too: large text leaves them little room.
-                header: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Errors(errors),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final MapEntry(:key, :value) in labels.entries)
-                            Pill(
-                              label: value,
-                              selected: _show == key,
-                              onTap: () => setState(() => _show = key),
-                            ),
-                        ],
-                      ),
-                    ),
-                    _tools(context),
-                    if (items.isEmpty) ?_empty(),
-                  ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: TextField(
+          controller: _text,
+          decoration: const InputDecoration(
+            hintText: 'Filter your library',
+            prefixIcon: Icon(Icons.filter_list),
+          ),
+          onChanged: (v) => setState(() => _filter = v.trim().toLowerCase()),
+        ),
+      ),
+    ];
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: GlassBar('Library', actions: widget.actions),
+      body: Synced(
+        resources: [
+          ...widget.services.libraries,
+          if (jellyfin) widget.services.watched,
+        ],
+        placeholder: const PosterSkeleton(),
+        builder: (context, errors) {
+          final items = _visible(widget.services.watchIndex);
+          return PosterGrid(
+            items: items,
+            onOpen: widget.onOpen,
+            library: true,
+            // The filters scroll too: large text leaves them little room.
+            header: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...controls,
+                Errors(errors),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final MapEntry(:key, :value) in labels.entries)
+                        Pill(
+                          label: value,
+                          selected: _show == key,
+                          dense: true,
+                          onTap: () => setState(() => _show = key),
+                        ),
+                    ],
+                  ),
                 ),
-              );
-            },
-          ),
-        ),
-      ],
+                if (items.isEmpty) ?_empty(),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -190,31 +202,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _tools(BuildContext context) => ToolRow([
-    if (widget.services.radarr.configured)
-      ToolTile(
-        icon: Icons.collections_bookmark_outlined,
-        title: 'Collections',
-        subtitle: 'Films missing from a set',
-        onTap: () => push(
-          context,
-          (_) => CollectionsScreen(
+  /// Jobs done now and then, kept out of the way of the posters.
+  Widget _tools() => PopupMenuButton<WidgetBuilder>(
+    tooltip: 'Library tools',
+    color: surface,
+    onSelected: (page) => push(context, page),
+    itemBuilder: (_) => [
+      if (widget.services.radarr.configured)
+        PopupMenuItem(
+          value: (_) => CollectionsScreen(
             services: widget.services,
             onOpen: widget.onOpen,
           ),
+          child: const Text('Collections'),
         ),
-      ),
-    ToolTile(
-      icon: Icons.cleaning_services_outlined,
-      title: 'Free up space',
-      subtitle: widget.services.jellyfin.configured
-          ? 'Delete what you have watched'
-          : 'Delete the biggest files',
-      onTap: () => push(
-        context,
-        (_) =>
+      PopupMenuItem(
+        value: (_) =>
             FreeSpaceScreen(services: widget.services, onOpen: widget.onOpen),
+        child: const Text('Free up space'),
       ),
-    ),
-  ]);
+    ],
+  );
 }

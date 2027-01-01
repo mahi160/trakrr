@@ -6,6 +6,7 @@ import '../data.dart';
 import '../media.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../glass.dart';
 
 /// The biggest things on disk, watched ones first in mind, to delete together.
 class FreeSpaceScreen extends StatefulWidget {
@@ -221,7 +222,7 @@ class _FreeSpaceScreenState extends State<FreeSpaceScreen> {
 
   Widget _screen(bool jellyfin, String user) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Free up space')),
+      appBar: const GlassBar('Free up space'),
       body: ListenableBuilder(
         listenable: _changes,
         builder: (context, _) => Column(

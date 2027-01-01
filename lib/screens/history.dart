@@ -6,13 +6,9 @@ import '../media.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'watching.dart';
+import '../glass.dart';
 
 enum _Period { month, year, ever }
-
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
 
 /// What you have watched on Jellyfin, and how much of it.
 class HistoryScreen extends StatefulWidget {
@@ -43,7 +39,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      extendBodyBehindAppBar: true,
+      appBar: const GlassBar('History'),
       body: Synced(
         resources: [services.history, services.watched, ...services.libraries],
         builder: _content,
@@ -64,9 +61,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final recent = all.where((i) => i.lastPlayed != null).take(200).toList();
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + 16,
-      ),
+      padding: pagePadding(context),
       itemCount: recent.length + 1,
       itemBuilder: (context, i) {
         if (i == 0) {
@@ -209,7 +204,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _months[month.month - 1],
+                      monthNames[month.month - 1],
                       style: const TextStyle(fontSize: 11),
                     ),
                   ],

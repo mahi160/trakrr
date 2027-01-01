@@ -36,9 +36,12 @@ ThemeData buildTheme() {
     colorScheme: colors,
     fontFamily: 'SplineSans',
     scaffoldBackgroundColor: background,
+    // Headers are glass: the bar itself paints nothing.
     appBarTheme: const AppBarTheme(
-      backgroundColor: background,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

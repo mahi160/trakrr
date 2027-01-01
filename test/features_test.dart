@@ -40,7 +40,7 @@ void main() {
   );
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.ensureVisible(finder.first);
+    await centre(tester, finder.first);
     await tester.pumpAndSettle();
     await tester.tap(finder.first);
     await tester.pumpAndSettle();
@@ -206,6 +206,8 @@ void main() {
     servers.movies.first['sizeOnDisk'] = 1610612736;
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Free up space');
     expect(find.textContaining('Watched by sifat'), findsOneWidget);
 
@@ -227,6 +229,8 @@ void main() {
     servers.movies.first['sizeOnDisk'] = 1610612736;
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Free up space');
     await tap(tester, find.byType(Checkbox));
     await tapText(tester, 'Delete 1 • 1.5 GB');
@@ -268,6 +272,8 @@ void main() {
       ..watchedEpisodes = {1};
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Free up space');
     await tap(tester, find.byType(Checkbox));
     await tapText(tester, 'Review 1 to delete');
@@ -309,6 +315,8 @@ void main() {
       ..watchedEpisodes = {1, 2};
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Free up space');
     await tap(tester, find.byType(Checkbox));
     await tapText(tester, 'Review 1 to delete');
@@ -362,6 +370,8 @@ void main() {
       ..watchedEpisodes = {1};
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Free up space');
     await tap(tester, find.byType(Checkbox));
     await tapText(tester, 'Review 1 to delete');
@@ -412,6 +422,8 @@ void main() {
     ];
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Collections');
 
     expect(find.text('Owned Set'), findsOneWidget);
@@ -441,6 +453,7 @@ void main() {
       played('Old Film', 'Movie', '2025-01-05T12:00:00Z'),
     ];
     await start(tester);
+    await open(tester, 'Activity');
     await open(tester, 'History');
 
     Finder count(String label, int value) =>
@@ -750,12 +763,16 @@ void main() {
     await open(tester, 'Activity');
     await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
     await tester.pumpAndSettle();
-    await back();
     await open(tester, 'History');
     await back();
+    await back();
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Collections');
     await back();
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Free up space');
     await tapText(tester, 'Everything');
     await back();

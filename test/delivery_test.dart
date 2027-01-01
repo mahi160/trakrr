@@ -235,19 +235,21 @@ void main() {
     Future<void> moveServers(WidgetTester tester) async {
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      for (final (label, address) in [
-        ('Sonarr address', 'other:8989'),
-        ('Radarr address', 'other:7878'),
+      for (final (name, address) in [
+        ('Sonarr', 'other:8989'),
+        ('Radarr', 'other:7878'),
       ]) {
-        final field = find.widgetWithText(TextField, label);
-        await tester.ensureVisible(field);
-        await tester.enterText(field, address);
+        await settingsPage(tester, name);
+        await tester.enterText(
+          find.widgetWithText(TextField, '$name address'),
+          address,
+        );
+        await tester.pump();
+        await centre(tester, find.text('Save'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
       }
-      await tester.pump();
-      await tester.ensureVisible(find.text('Save'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
     }
 
     testWidgets('one server down leaves the other, marked partial', (

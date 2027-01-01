@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -13,13 +14,20 @@ import 'diagnostics.dart';
 import 'queue.dart';
 import 'settings.dart';
 import 'store.dart';
+import 'alerts.dart';
 
 /// What the app asks of the phone beyond drawing screens.
 abstract class Device {
-  /// Keeps checking in the background while titles wait to be added.
+  /// Keeps checking in the background, while titles wait to be added or
+  /// notifications are on.
   Future<void> watchQueue(bool waiting);
 
-  Future<void> askToNotify();
+  /// False if the user will not be notified.
+  Future<bool> askToNotify();
+
+  /// Calls [handle] with text another app shared, including what started this
+  /// one.
+  void onShared(void Function(String text) handle);
 
   /// Releases for the home screen widget, as JSON.
   Future<void> upcoming(String json);
@@ -37,6 +45,22 @@ const _job = 'queue';
 
 class AndroidDevice implements Device {
   static const _widget = MethodChannel('trakrr/widget');
+  static const _share = MethodChannel('trakrr/share');
+
+  @override
+  void onShared(void Function(String text) handle) {
+    Future<void> take() async {
+      try {
+        final text = await _share.invokeMethod<String>('take');
+        if (text != null) handle(text);
+      } catch (e) {
+        diagnose('shared text', e);
+      }
+    }
+
+    _share.setMethodCallHandler((_) => take());
+    take();
+  }
 
   @override
   Future<void> watchQueue(bool waiting) async {
@@ -53,12 +77,14 @@ class AndroidDevice implements Device {
   }
 
   @override
-  Future<void> askToNotify() async {
-    await FlutterLocalNotificationsPlugin()
+  Future<bool> askToNotify() async {
+    final allowed = await FlutterLocalNotificationsPlugin()
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
+    // Android before 13 has nothing to ask.
+    return allowed ?? true;
   }
 
   @override
@@ -97,6 +123,7 @@ void backgroundQueue() => Workmanager().executeTask((_, _) async {
       }
     },
     notify: _notify,
+    alerts: () => _checkAlerts(queue),
     watch: (waiting) => waiting
         ? AndroidDevice().watchQueue(true)
         : Workmanager().cancelByUniqueName(_job),
@@ -104,12 +131,14 @@ void backgroundQueue() => Workmanager().executeTask((_, _) async {
   return true;
 });
 
-/// One run of the background task, ending the job when nothing is left.
+/// One run of the background task, ending the job when nothing is left and
+/// [alerts] says nothing is to be watched for.
 Future<void> runQueueJob(
   AddQueue queue, {
   required Future<List<Sent>> Function() send,
   required Future<void> Function(List<Sent> sent) notify,
   required Future<void> Function(bool waiting) watch,
+  Future<bool> Function()? alerts,
 }) async {
   await queue.load();
   if (queue.pending) {
@@ -122,30 +151,84 @@ Future<void> runQueueJob(
     }
     await queue.load();
   }
-  if (queue.pending || queue.failure != null) return;
+  final watching = await alerts?.call() ?? false;
+  if (watching || queue.pending || queue.failure != null) return;
   await watch(false);
   // The app may have queued a title meanwhile.
   await queue.load();
   if (queue.pending) await watch(true);
 }
 
-Future<void> _notify(List<Sent> sent) async {
-  if (sent.isEmpty) return;
+/// Tells of what has happened on the servers, if notifications are on. True to
+/// keep looking.
+Future<bool> _checkAlerts(AddQueue queue) async {
+  try {
+    final settings = await Settings.load();
+    final since = DateTime.tryParse(settings['notify']);
+    if (since == null) return false;
+    final store = FileStore(await getApplicationSupportDirectory());
+    final saved = await store.read('alerts', 'state');
+    final client = newClient();
+    try {
+      final (:alerts, :state) = await findAlerts(
+        Services(
+          settings,
+          client,
+          store: FileStore(await getApplicationCacheDirectory()),
+          queue: queue,
+        ),
+        state: saved == null
+            ? {}
+            : jsonDecode(utf8.decode(saved.bytes)) as Map<String, dynamic>,
+        since: since,
+        now: DateTime.now(),
+      );
+      await _show([
+        for (final a in alerts) (id: a.id, title: a.title, body: a.body),
+      ], 'Downloads');
+      await store.write('alerts', 'state', utf8.encode(jsonEncode(state)));
+    } finally {
+      client.close();
+    }
+  } catch (e) {
+    // Tried again at the next run.
+    diagnose('alerts', e);
+  }
+  return true;
+}
+
+Future<void> _notify(List<Sent> sent) => _show([
+  for (final (:title, :error) in sent)
+    (
+      id: title.name,
+      title: error == null
+          ? 'Added ${title.title}'
+          : 'Could not add ${title.title}',
+      body: error,
+    ),
+], 'Added titles');
+
+Future<void> _show(
+  List<({String id, String title, String? body})> messages,
+  String channel,
+) async {
+  if (messages.isEmpty) return;
   final notifications = FlutterLocalNotificationsPlugin();
   await notifications.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('ic_stat'),
     ),
   );
-  for (final (:title, :error) in sent) {
+  for (final (:id, :title, :body) in messages) {
     await notifications.show(
-      id: title.name.hashCode,
-      title: error == null
-          ? 'Added ${title.title}'
-          : 'Could not add ${title.title}',
-      body: error,
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails('queue', 'Added titles'),
+      id: id.hashCode,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channel == 'Added titles' ? 'queue' : 'downloads',
+          channel,
+        ),
       ),
     );
   }

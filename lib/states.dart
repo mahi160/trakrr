@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'resource.dart';
 import 'theme.dart';
+import 'glass.dart';
 
 /// Shows the saved copy of [resources] at once, refreshes what is stale and
 /// reloads all on pull. [builder] must return something scrollable.
@@ -16,6 +17,7 @@ class Synced extends StatefulWidget {
     required this.builder,
     this.local = const [],
     this.onRefresh,
+    this.placeholder,
   });
 
   final List<Resource<Object?>> resources;
@@ -26,6 +28,9 @@ class Synced extends StatefulWidget {
 
   /// What else a pull or a retry fetches again.
   final Future<void> Function()? onRefresh;
+
+  /// Stands in while nothing has arrived, instead of a spinner.
+  final Widget? placeholder;
 
   @override
   State<Synced> createState() => _SyncedState();
@@ -68,7 +73,8 @@ class _SyncedState extends State<Synced> {
               resources.any((r) => r.loading) ||
               !resources.every((r) => r.error != null);
           final state = waiting
-              ? const Center(child: CircularProgressIndicator())
+              ? widget.placeholder ??
+                    const Center(child: CircularProgressIndicator())
               : Message(
                   errors.join('\n'),
                   action: FilledButton(
@@ -76,11 +82,15 @@ class _SyncedState extends State<Synced> {
                     child: const Text('Try again'),
                   ),
                 );
-          if (widget.local.isEmpty) return state;
+          if (widget.local.isEmpty) {
+            if (!waiting || widget.placeholder == null) return state;
+            return Padding(
+              padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+              child: state,
+            );
+          }
           return ListView(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
-            ),
+            padding: pagePadding(context),
             children: [
               ...widget.local,
               Padding(padding: const EdgeInsets.only(top: 16), child: state),
@@ -92,9 +102,16 @@ class _SyncedState extends State<Synced> {
           children: [
             RefreshIndicator(
               onRefresh: _reload,
+              edgeOffset: MediaQuery.paddingOf(context).top,
               child: widget.builder(context, errors),
             ),
-            if (first) const LinearProgressIndicator(minHeight: 2),
+            if (first)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: MediaQuery.paddingOf(context).top,
+                child: const LinearProgressIndicator(minHeight: 2),
+              ),
           ],
         );
       },

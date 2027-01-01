@@ -23,6 +23,8 @@ class Settings {
     'jellyfinUserId',
     'jellyfinUser',
     'deviceId',
+    // When notifications were turned on; empty while they are off.
+    'notify',
   ];
 
   final Map<String, String> values;

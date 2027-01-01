@@ -5,6 +5,8 @@ import 'media.dart';
 import 'posters.dart';
 import 'theme.dart';
 import 'updater.dart';
+import 'glass.dart';
+import 'motion.dart';
 
 export 'posters.dart';
 export 'states.dart';
@@ -50,9 +52,8 @@ class WideCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
-      child: InkWell(
+      child: Pressable(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -232,7 +233,11 @@ class Pill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
+    this.dense = false,
   });
+
+  /// Narrower, where several have to share a line.
+  final bool dense;
 
   final String label;
   final bool selected;
@@ -257,8 +262,14 @@ class Pill extends StatelessWidget {
           onTap: onTap,
           borderRadius: radius,
           child: Container(
-            constraints: const BoxConstraints(minWidth: 56, minHeight: 42),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            constraints: BoxConstraints(
+              minWidth: dense ? 48 : 56,
+              minHeight: 42,
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: dense ? 10 : 16,
+              vertical: 4,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -377,7 +388,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// The tabs, each with its name.
+/// The tabs, each with its name, in glass floating over the page.
 class NavBar extends StatelessWidget {
   const NavBar({super.key, required this.index, required this.onSelect});
 
@@ -393,21 +404,66 @@ class NavBar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => NavigationBar(
-    height: 72,
-    backgroundColor: surface,
-    indicatorColor: accent,
-    selectedIndex: index,
-    onDestinationSelected: onSelect,
-    destinations: [
-      for (final (label, icon, selected) in tabs)
-        NavigationDestination(
-          icon: Icon(icon),
-          selectedIcon: Icon(selected, color: Colors.white),
-          label: label,
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+    child: Glass(
+      radius: BorderRadius.circular(34),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        // The bar has no room to grow as far as a page does.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Row(
+            children: [
+              for (final (i, tab) in tabs.indexed)
+                Expanded(child: _tab(i, tab)),
+            ],
+          ),
         ),
-    ],
+      ),
+    ),
   );
+
+  Widget _tab(int i, (String, IconData, IconData) tab) {
+    final (label, icon, filled) = tab;
+    final selected = i == index;
+    // Brighter than [muted]: a light poster may be behind the glass.
+    final color = selected ? Colors.white : Colors.white70;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: () => onSelect(i),
+        borderRadius: BorderRadius.circular(28),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: selected ? 1 : 0),
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(selected ? filled : icon, color: color),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// An icon with its name under it: no action is left to guesswork.

@@ -56,7 +56,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.ensureVisible(finder.first);
+    await centre(tester, finder.first);
     await tester.pumpAndSettle();
     await tester.tap(finder.first);
     await tester.pumpAndSettle();
@@ -100,7 +100,7 @@ void main() {
 
       expect(find.textContaining('Cannot reach Radarr'), findsOneWidget);
       expect(find.textContaining('Cannot reach Sonarr'), findsOneWidget);
-      await tester.ensureVisible(find.text('Try again'));
+      await centre(tester, find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Try again').hitTestable(), findsOneWidget);
       final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
@@ -126,10 +126,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.byType(PosterCard),
         50,
-        scrollable: find.descendant(
-          of: find.byType(PosterGrid),
-          matching: find.byType(Scrollable),
-        ),
+        scrollable: find
+            .descendant(
+              of: find.byType(PosterGrid),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       expect(find.byType(PosterCard).hitTestable(), findsOneWidget);
@@ -213,7 +215,7 @@ void main() {
     await start(tester);
     await small(tester, text: 2);
 
-    await tester.ensureVisible(find.text('Try again'));
+    await centre(tester, find.text('Try again'));
     await tester.pumpAndSettle();
     servers.down.clear();
     await tester.tap(find.text('Try again'));
@@ -244,7 +246,7 @@ void main() {
     expect((words.dy - box.dy).abs(), lessThan(60));
 
     await show('Long error. ' * 80);
-    await tester.ensureVisible(find.text('Go'));
+    await centre(tester, find.text('Go'));
     await tester.pumpAndSettle();
     expect(find.text('Go').hitTestable(), findsOneWidget);
   });
@@ -285,6 +287,8 @@ void main() {
     ];
     await start(tester);
     await open(tester, 'Library');
+    await tester.tap(find.byTooltip('Library tools'));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Collections'));
     expect(find.textContaining('cannot be checked'), findsOneWidget);
     await tester.pageBack();
@@ -323,6 +327,8 @@ void main() {
     configure({...arr, ...jellyfin});
     await start(tester);
     expect(find.text('On Screen'), findsNothing);
+    // Watching comes after what is new and coming, further down.
+    await reveal(tester, find.text('Now playing'));
     expect(find.text('Now playing'), findsOneWidget);
 
     servers.broken.add('/Sessions');
@@ -440,11 +446,12 @@ void main() {
     Future<void> ask(WidgetTester tester) async {
       await start(tester);
       await open(tester, 'Settings');
+      await settingsPage(tester, 'Jellyfin');
       await tester.enterText(
         find.widgetWithText(TextField, 'Jellyfin address'),
         'home:8096',
       );
-      await tester.ensureVisible(button());
+      await centre(tester, button());
       await tester.pumpAndSettle();
       await tester.tap(button());
       await wait(tester, 0);
@@ -463,12 +470,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('not approved in time'), findsOneWidget);
       servers.down.clear();
-      await tester.ensureVisible(button());
+      await centre(tester, button());
       await tester.tap(button());
       await wait(tester, 0);
       expect(find.text('123456'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Cancel'));
+      await centre(tester, find.text('Cancel'));
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
     });
@@ -477,7 +484,7 @@ void main() {
       await ask(tester);
       final answer = servers.stallApproval = Completer<void>();
       await wait(tester, 3);
-      await tester.ensureVisible(find.text('Cancel'));
+      await centre(tester, find.text('Cancel'));
       await tester.tap(find.text('Cancel'));
       servers.approved = true;
       answer.complete();
@@ -510,7 +517,8 @@ void main() {
     });
     await start(tester);
     await open(tester, 'Settings');
-    expect(find.bySemanticsLabel('Set up'), findsOneWidget);
+    // Radarr has both; Sonarr, Jellyfin and TMDB do not.
+    expect(find.text('Not set up'), findsNWidgets(3));
   });
 
   testWidgets('skipping everything says what is still needed', (tester) async {

@@ -1,6 +1,7 @@
 package com.mahi.sifatrr
 
 import android.content.Intent
+import android.os.Bundle
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,6 +13,34 @@ import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private var networks: NetworkChanges? = null
+    private var share: MethodChannel? = null
+    private var shared: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Not again when Android brings the app back from the recents list.
+        if (savedInstanceState == null &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            shared = textOf(intent)
+        }
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        textOf(intent)?.let {
+            shared = it
+            share?.invokeMethod("shared", null)
+        }
+    }
+
+    /** What another app shared: a page's title and link, as it gives them. */
+    private fun textOf(intent: Intent): String? {
+        if (intent.action != Intent.ACTION_SEND) return null
+        return listOfNotNull(
+            intent.getStringExtra(Intent.EXTRA_SUBJECT),
+            intent.getStringExtra(Intent.EXTRA_TEXT),
+        ).joinToString("\n").ifBlank { null }
+    }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         networks?.onCancel(null)
@@ -23,6 +52,12 @@ class MainActivity : FlutterActivity() {
         networks = NetworkChanges(this)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "trakrr/network")
             .setStreamHandler(networks)
+        share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "trakrr/share")
+        share?.setMethodCallHandler { call, result ->
+            if (call.method != "take") return@setMethodCallHandler result.notImplemented()
+            result.success(shared)
+            shared = null
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "trakrr/widget")
             .setMethodCallHandler { call, result ->
                 if (call.method != "refresh") return@setMethodCallHandler result.notImplemented()

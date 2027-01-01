@@ -15,6 +15,8 @@ import 'queue.dart';
 import 'resource.dart';
 import 'settings.dart';
 import 'store.dart';
+import 'hidden.dart';
+import 'shared.dart';
 
 enum Kind {
   all,
@@ -71,10 +73,6 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
 String dayLabel(DateTime day, DateTime now) {
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
   final today = dayOf(now);
   if (day == today) return 'Today';
   if (day == DateTime(today.year, today.month, today.day + 1)) {
@@ -82,7 +80,7 @@ String dayLabel(DateTime day, DateTime now) {
   }
   final date =
       '${weekdays[day.weekday - 1]} ${day.day} '
-      '${months[day.month - 1]}';
+      '${monthNames[day.month - 1]}';
   return day.year == today.year ? date : '$date ${day.year}';
 }
 
@@ -111,7 +109,9 @@ class Services implements QueueTarget {
     required this.queue,
     this.now = DateTime.now,
     String version = '',
-  }) : jellyfinUser = s['jellyfinUser'],
+    Hidden? hidden,
+  }) : hidden = hidden ?? Hidden(),
+       jellyfinUser = s['jellyfinUser'],
        jellyfin = Jellyfin(
          urls: [s['jellyfinUrl'], s['jellyfinAltUrl']],
          token: s['jellyfinToken'],
@@ -148,6 +148,7 @@ class Services implements QueueTarget {
   final String jellyfinUser;
   final Store store;
   final AddQueue queue;
+  final Hidden hidden;
   @override
   final DateTime Function() now;
 
@@ -281,6 +282,78 @@ class Services implements QueueTarget {
 
   late final trendingShows = _showList('trending/tv/week');
   late final popularShows = _showList('tv/popular');
+
+  /// Show lists come from TMDB, and opening one needs Sonarr.
+  bool get hasShowLists => tmdb.configured && sonarr.configured;
+
+  /// [list] without the titles hidden from it.
+  List<Media> wanted(List<Media>? list) => [
+    for (final m in list ?? const <Media>[])
+      if (!hidden.has(m)) m,
+  ];
+
+  /// Radarr's movies marked [flag].
+  List<Media> movieList(String flag) => [
+    if (radarr.configured)
+      for (final m in wanted(discovery.data))
+        if (m.raw[flag] == true) m,
+  ];
+
+  /// This week's movies and shows, taking turns.
+  List<Media> get trending => interleave([
+    movieList('isTrending'),
+    if (hasShowLists) wanted(trendingShows.data) else const <Media>[],
+  ]);
+
+  /// The film or show a shared link names; null if none is found by it.
+  Future<Media?> shared(SharedLink link) async {
+    if (link.tmdb case final id?) {
+      final movie = link.isMovie;
+      if (!tmdb.configured) {
+        // Sonarr knows shows by TVDB id, which only TMDB can give.
+        if (!movie) return null;
+        return resolve(Media.fromTmdb({'id': id}, isMovie: true));
+      }
+      final body = await tmdb.getBytes('${movie ? 'movie' : 'tv'}/$id');
+      return Media.fromTmdb(
+        await decodeJson(body) as Map<String, dynamic>,
+        isMovie: movie,
+      );
+    }
+    final id = link.imdb;
+    if (id == null) return null;
+    if (tmdb.configured) {
+      final found = await decodeJson(
+        await tmdb.getBytes('find/$id', {'external_source': 'imdb_id'}),
+      );
+      for (final (key, movie) in [
+        ('movie_results', true),
+        ('tv_results', false),
+      ]) {
+        if ((found[key] as List?)?.firstOrNull
+            case final Map<String, dynamic> item) {
+          return Media.fromTmdb(item, isMovie: movie);
+        }
+      }
+      return null;
+    }
+    final found = await gather([
+      for (final movies in [true, false])
+        if (arr(movies: movies).configured) _lookup('imdb:$id', movies: movies),
+    ]);
+    if (found.errors.isNotEmpty && found.items.isEmpty) {
+      throw ApiException(found.errors.first);
+    }
+    return found.items.where((m) => m.imdbId == id).firstOrNull;
+  }
+
+  /// Every record of a server's queue, as it is now.
+  Future<List<dynamic>> queueRecords({required bool movies}) async {
+    final queue = movies ? _movieQueue : _episodeQueue;
+    await queue.load(force: true);
+    if (queue.error case final error?) throw ApiException(error);
+    return [for (final d in queue.data ?? const <Download>[]) ...d.records];
+  }
 
   /// Today and [releaseDays] more. Episodes air at an instant; Radarr's release
   /// dates are calendar days at midnight UTC, so they need UTC bounds.

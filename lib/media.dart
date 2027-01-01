@@ -1,3 +1,25 @@
+const monthNames = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// A calendar day with its year, such as "15 Feb 2026".
+String dateLabel(DateTime day) =>
+    '${day.day} ${monthNames[day.month - 1]} ${day.year}';
+
+/// What a server's "d.hh:mm:ss" left comes to; null when there is none.
+String? timeLeft(String time) {
+  final match = RegExp(r'^(?:(\d+)\.)?(\d+):(\d+):(\d+)').firstMatch(time);
+  if (match == null) return null;
+  final [days, hours, minutes, seconds] = [
+    for (var i = 1; i <= 4; i++) int.parse(match[i] ?? '0'),
+  ];
+  if (days > 0) return '$days d $hours h left';
+  if (hours > 0) return '$hours h $minutes min left';
+  if (minutes > 0) return '$minutes min left';
+  return seconds > 0 ? 'under a minute left' : null;
+}
+
 String formatSize(int bytes) {
   if (bytes >= 1 << 40) {
     return '${(bytes / (1 << 40)).toStringAsFixed(1)} TB';
@@ -184,16 +206,19 @@ class Media {
     ];
   }
 
+  /// The server's calendar day, which is not an instant to convert.
   String? _date(String key) {
-    final value = _text(key);
-    return value != null && value.length >= 10 ? value.substring(0, 10) : null;
+    final value = _text(key) ?? '';
+    if (value.length < 10) return null;
+    final day = DateTime.tryParse(value.substring(0, 10));
+    return day == null ? null : dateLabel(day);
   }
 
   /// Rows for the "About" table. [when] words an instant in local time.
   List<(String, String)> about(String Function(DateTime) when) => [
-    if (byline case final v?) (isMovie ? 'Studio' : 'Network', v),
     if (raw['originalLanguage']?['name'] case final String v) ('Language', v),
-    if ((raw['genres'] as List? ?? const []).isNotEmpty)
+    // The line under the title already has the first two.
+    if ((raw['genres'] as List? ?? const []).length > 2)
       ('Genres', (raw['genres'] as List).join(', ')),
     if (_date('inCinemas') case final v?) ('In cinemas', v),
     if (_date('digitalRelease') case final v?) ('Digital', v),
@@ -202,7 +227,7 @@ class Media {
     if (DateTime.tryParse(_text('nextAiring') ?? '') case final v?)
       ('Next episode', when(v.toLocal())),
     if (inLibrary) ...[
-      if (added.year > 1) ('Added', '${added.toLocal()}'.substring(0, 10)),
+      if (added.year > 1) ('Added', dateLabel(added.toLocal())),
       if (sizeOnDisk > 0) ('Size on disk', formatSize(sizeOnDisk)),
       if (path case final v?) ('Folder', v),
     ],

@@ -93,7 +93,7 @@ class Download {
     state,
     '${(done * 100).round()}%',
     if (size > 0) formatSize(size.round()),
-    if (raw['timeleft'] case final String time) '$time left',
+    if (raw['timeleft'] case final String time) ?timeLeft(time),
   ].join(' • ');
 
   /// Everything the server says is wrong.

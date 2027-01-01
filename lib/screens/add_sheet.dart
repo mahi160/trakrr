@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -25,6 +26,7 @@ class AddSheet extends StatefulWidget {
     required this.media,
     required this.services,
     required this.changes,
+    this.onHide,
   });
 
   final Media media;
@@ -32,6 +34,9 @@ class AddSheet extends StatefulWidget {
 
   /// The page's, so closing and reopening the sheet cannot add twice.
   final Changes changes;
+
+  /// Offers "Not interested", where the title came from a list to pick from.
+  final VoidCallback? onHide;
 
   @override
   State<AddSheet> createState() => _AddSheetState();
@@ -152,6 +157,7 @@ class _AddSheetState extends State<AddSheet> {
         return true;
       },
     );
+    if (added) unawaited(HapticFeedback.lightImpact());
     if (added && !listed) {
       widget.changes.say(
         'Added ${media.title}. The library could not be refreshed yet.',
@@ -170,7 +176,8 @@ class _AddSheetState extends State<AddSheet> {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: media.isMovie ? 370 : 442,
+          height:
+              (media.isMovie ? 370 : 442) + (widget.onHide == null ? 0 : 48),
           child: Loader<_Options>(
             load: _loadOptions,
             builder: (context, options) => ListenableBuilder(
@@ -255,6 +262,11 @@ class _AddSheetState extends State<AddSheet> {
                 : 'Add to $_server',
           ),
         ),
+        if (widget.onHide case final hide?)
+          TextButton(
+            onPressed: busy ? null : hide,
+            child: const Text('Not interested'),
+          ),
       ],
     );
   }

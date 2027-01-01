@@ -2,10 +2,12 @@
 
 A small Android app for my own Sonarr, Radarr and Jellyfin.
 
-- **Home**: releases for the next 30 days with their local time and what was
-  added recently, then what is playing and continue watching (half-watched
-  first, then the next episodes). History, Activity and Settings are the buttons
-  above; Activity counts stuck downloads and server problems
+- **Home**: trending movies and shows you do not have yet, the next release of
+  each title that is not downloaded yet, with its local time, and what was added
+  recently, then what is playing and continue watching (half-watched first, then
+  the next episodes)
+- Every tab has Activity and Settings at the top; Activity counts stuck
+  downloads and server problems
 - **Watching** (Jellyfin): mark watched or unwatched; open a title in Jellyfin
 - **Activity**: every download with what is wrong with the stuck ones (remove,
   or remove and blocklist), server warnings and free disk space
@@ -15,12 +17,14 @@ A small Android app for my own Sonarr, Radarr and Jellyfin.
 - **Free up space**: what you have watched, biggest first, to delete together.
   A show still airing loses only its watched episodes and stays in Sonarr
 - **Collections**: film series you own part of, and what is missing
-- **History** (Jellyfin): what you watched, with counts and hours
+- **History** (Jellyfin, from Activity): what you watched, with counts and hours
 - **Search**: finds shows and movies together as you type, then add them
 - **Title page**: file details, live download progress, seasons and episodes,
   cast, where to watch, similar titles and the rest of the collection. Search
   for releases or pick one by hand, change monitoring or quality, and delete
   (files are kept unless you tick the box)
+- **Settings**: a row for each server saying whether it answers; tap one to
+  change it
 - **Home screen widget**: coming releases
 
 Posters say in words where a title stands: Missing, 12 of 36 episodes,
@@ -31,6 +35,22 @@ watched and nothing else.
 Screens open from a saved copy and refresh behind it, so they also work while
 the servers are unreachable. Pull down to refresh by hand. Images are
 downloaded once.
+
+## Adding in a hurry
+
+Hold a poster of a title you do not have to add it with your last folder and
+quality. The same sheet has "Not interested", which takes it out of Trending and
+Discover; Settings can show hidden titles again.
+
+Share a page or link to Trakrr from IMDb, a browser or YouTube. An IMDb or TMDB
+link opens that title; anything else is searched for by its name.
+
+## Notifications
+
+Off until turned on in Settings. The phone then checks about every 15 minutes
+for downloads that finished or got stuck. It has to reach the servers, so away
+from home that means Tailscale. A better copy of something you already have is
+not announced.
 
 ## Adding while away from the servers
 

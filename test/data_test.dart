@@ -372,6 +372,7 @@ void main() {
       queued: MemoryQueueStore(),
       device: FakeDevice(),
     );
+    await reveal(tester, find.text('Owned Film'));
     await tester.tap(find.text('Owned Film'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('More actions'), findsOneWidget);
@@ -434,7 +435,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     final send = find.textContaining('Add to ');
-    await tester.ensureVisible(send);
+    await centre(tester, send);
     await tester.pumpAndSettle();
     await tester.tap(send);
     await tester.pumpAndSettle();
