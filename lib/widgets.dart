@@ -25,7 +25,6 @@ class WideCard extends StatelessWidget {
     this.chipIcon,
     this.progress,
     this.status,
-    this.size = width,
   });
 
   final String? image;
@@ -41,21 +40,16 @@ class WideCard extends StatelessWidget {
 
   static const width = 230.0;
 
-  /// How wide this one is; [width] unless it leads its page.
-  final double size;
-
-  static double _still(double wide) => wide * 130 / width;
-
   /// The still plus two lines, which grow with the system font.
-  static double heightFor(BuildContext context, [double wide = width]) {
+  static double heightFor(BuildContext context) {
     final text = MediaQuery.textScalerOf(context);
-    return _still(wide) + 8 + (text.scale(13) + text.scale(12)) * 1.85;
+    return 138 + (text.scale(13) + text.scale(12)) * 1.85;
   }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: size,
+      width: width,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -63,8 +57,8 @@ class WideCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: _still(size),
-              width: size,
+              height: 130,
+              width: width,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: Stack(
@@ -74,7 +68,7 @@ class WideCard extends StatelessWidget {
                       url: image,
                       title: title,
                       decorative: true,
-                      width: size,
+                      width: width,
                       size: 'w780',
                       radius: 0,
                     ),

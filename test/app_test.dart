@@ -149,8 +149,13 @@ void main() {
     expect(find.text('Now playing'), findsOneWidget);
     expect(find.text('sifat on TV'), findsOneWidget);
     expect(find.text('S1 • E3 - On Screen'), findsOneWidget);
+    // Watching comes after what Sonarr and Radarr have, further down.
+    await tester.scrollUntilVisible(
+      find.text('S1 • E1 - Half Done'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Continue watching'), findsOneWidget);
-    expect(find.text('S1 • E1 - Half Done'), findsOneWidget);
     // The next episode follows in the same row.
     expect(find.text('S1 • E2 - Up Next'), findsOneWidget);
     // Idle sessions are not listed.

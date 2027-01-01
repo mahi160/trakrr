@@ -2,10 +2,10 @@
 
 A small Android app for my own Sonarr, Radarr and Jellyfin.
 
-- **Home**: what is playing, then continue watching (half-watched first, then
-  the next episodes), the next four releases with their local time, and what was
-  added recently. A line at the top appears only when a download is stuck or a
-  server has a problem. History, Activity and Settings are the buttons above
+- **Home**: releases for the next 30 days with their local time and what was
+  added recently, then what is playing and continue watching (half-watched
+  first, then the next episodes). History, Activity and Settings are the buttons
+  above; Activity counts stuck downloads and server problems
 - **Watching** (Jellyfin): mark watched or unwatched; open a title in Jellyfin
 - **Activity**: every download with what is wrong with the stuck ones (remove,
   or remove and blocklist), server warnings and free disk space

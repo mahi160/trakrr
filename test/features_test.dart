@@ -121,7 +121,10 @@ void main() {
         {'type': 'warning', 'message': 'New update is available'},
       ];
     await start(tester);
-    expect(find.text('2 things need attention'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('2')),
+      findsOneWidget,
+    );
     await open(tester, 'Activity');
 
     expect(find.text('No video files found'), findsOneWidget);

@@ -35,7 +35,6 @@ class WatchCard extends StatelessWidget {
     this.chip,
     this.chipIcon = Icons.play_arrow_rounded,
     this.progress,
-    this.width = WideCard.width,
   });
 
   final Services services;
@@ -44,7 +43,6 @@ class WatchCard extends StatelessWidget {
   final String? chip;
   final IconData chipIcon;
   final double? progress;
-  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +58,6 @@ class WatchCard extends StatelessWidget {
       chip: chip,
       chipIcon: chipIcon,
       progress: progress,
-      size: width,
       onTap: () => media != null
           ? onOpen(media)
           : openInJellyfin(context, services, item.id),
@@ -76,14 +73,12 @@ class WatchRail extends StatelessWidget {
     required this.count,
     required this.card,
     this.subtitle,
-    this.width = WideCard.width,
   });
 
   final String title;
   final String? subtitle;
   final int count;
   final Widget Function(int) card;
-  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +88,7 @@ class WatchRail extends StatelessWidget {
       children: [
         SectionHeader(title, subtitle: subtitle),
         SizedBox(
-          height: WideCard.heightFor(context, width),
+          height: WideCard.heightFor(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
