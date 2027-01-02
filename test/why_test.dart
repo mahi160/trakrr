@@ -2,12 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trakrr/alerts.dart';
 import 'package:trakrr/data.dart';
 import 'package:trakrr/forecast.dart';
-import 'package:trakrr/jellyfin.dart';
 import 'package:trakrr/media.dart';
 import 'package:trakrr/models.dart';
 import 'package:trakrr/queue.dart';
 import 'package:trakrr/settings.dart';
-import 'package:trakrr/tonight.dart';
 import 'package:trakrr/why.dart';
 
 import 'fakes.dart';
@@ -59,23 +57,12 @@ void main() {
 
   setUp(() => servers = FakeServers());
 
-  test('a film not monitored, or not out yet, says so', () async {
+  test('only a film with something to do is explained', () async {
     final off = await findWhy(services(), film({'monitored': false}));
     expect(off!.fixes, [Fix.monitor]);
 
-    final early = await findWhy(
-      services(),
-      film({
-        'isAvailable': false,
-        'inCinemas': '2026-03-01T00:00:00Z',
-        'digitalRelease': '2026-04-12T00:00:00Z',
-      }),
-    );
-    expect(
-      early!.reason,
-      'Not out at home yet. The digital release is on 12 Apr 2026.',
-    );
-    expect(early.fixes, isEmpty);
+    final early = await findWhy(services(), film({'isAvailable': false}));
+    expect(early, isNull);
   });
 
   test('nothing to explain when it is here or on its way', () async {
@@ -197,36 +184,6 @@ void main() {
     );
     expect(again.alerts, isEmpty);
     expect(titleToOpen(openActivity), isNull);
-  });
-
-  JellyItem item(
-    String id,
-    int minutes, {
-    String type = 'Movie',
-    bool played = false,
-    double percent = 0,
-  }) => JellyItem({
-    'Id': id,
-    'Type': type,
-    'RunTimeTicks': minutes * 600000000,
-    'UserData': {'Played': played, 'PlayedPercentage': percent},
-  });
-
-  test('tonight offers what fits, starting with what was begun', () {
-    final picks = tonight(
-      resume: [item('half', 120, percent: 50)],
-      nextUp: [item('next', 45, type: 'Episode')],
-      all: [
-        item('half', 120, percent: 50),
-        item('short', 50),
-        item('long', 180),
-        item('seen', 40, played: true),
-        item('show', 30, type: 'Series'),
-      ],
-      within: const Duration(minutes: 65),
-    );
-    expect([for (final p in picks) p.item.id], ['half', 'short', 'next']);
-    expect(picks.first.left, const Duration(minutes: 60));
   });
 
   test('a disk is forecast from what its folders gained', () {

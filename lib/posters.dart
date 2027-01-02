@@ -26,9 +26,13 @@ class Artwork extends StatelessWidget {
     this.size = 'w342',
     this.radius = 12,
     this.decorative = false,
+    this.under,
   });
 
   final String? url;
+
+  /// Already on the screen somewhere, so shown while this one loads.
+  final ImageProvider? under;
   final String title;
   final double width;
   final String size;
@@ -36,6 +40,21 @@ class Artwork extends StatelessWidget {
 
   /// The title is written beside it, so it is not read out twice.
   final bool decorative;
+
+  /// What draws this picture; null without a [url].
+  ImageProvider? provider(BuildContext context) {
+    final url = this.url;
+    if (url == null) return null;
+    final images = Images.of(context);
+    return ResizeImage(
+      CachedImage(
+        url.replaceFirst('/t/p/original/', '/t/p/$size/'),
+        images.store,
+        images.client,
+      ),
+      width: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,35 +73,34 @@ class Artwork extends StatelessWidget {
         ),
       ),
     );
-    final url = this.url;
+    final image = provider(context);
+    final under = this.under;
+    final below = under == null
+        ? const ColoredBox(color: surface)
+        : Image(image: under, fit: BoxFit.cover, gaplessPlayback: true);
     final Widget child;
-    if (url == null) {
+    if (image == null) {
       child = fallback;
     } else {
-      final images = Images.of(context);
       child = Image(
-        image: ResizeImage(
-          CachedImage(
-            url.replaceFirst('/t/p/original/', '/t/p/$size/'),
-            images.store,
-            images.client,
-          ),
-          width: (width * MediaQuery.devicePixelRatioOf(context)).round(),
-        ),
+        image: image,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
         semanticLabel: title,
-        errorBuilder: (_, _, _) => fallback,
-        frameBuilder: (_, image, frame, cached) => cached
-            ? image
-            : ColoredBox(
-                color: surface,
-                child: AnimatedOpacity(
-                  opacity: frame == null ? 0 : 1,
-                  duration: const Duration(milliseconds: 200),
-                  child: image,
-                ),
+        errorBuilder: (_, _, _) => under == null ? fallback : below,
+        frameBuilder: (_, picture, frame, cached) => cached
+            ? picture
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  below,
+                  AnimatedOpacity(
+                    opacity: frame == null ? 0 : 1,
+                    duration: const Duration(milliseconds: 200),
+                    child: picture,
+                  ),
+                ],
               ),
       );
     }
@@ -290,10 +308,17 @@ class PosterRail extends StatelessWidget {
   final List<Media> items;
   final void Function(Media) onOpen;
 
+  /// How tall a rail of posters [width] wide is.
+  static double heightFor(
+    BuildContext context,
+    double width, {
+    bool plain = false,
+  }) => width * 1.5 + _metaHeight(context, plain: plain);
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: width * 1.5 + _metaHeight(context, plain: plain),
+      height: heightFor(context, width, plain: plain),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),

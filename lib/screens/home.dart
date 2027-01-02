@@ -12,7 +12,6 @@ import 'watching.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../skeleton.dart';
-import 'tonight_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -47,24 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // answers.
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassBar(
-        'Trakrr',
-        actions: [
-          if (widget.services.jellyfin.configured)
-            IconButton(
-              tooltip: 'Tonight',
-              icon: const Icon(Icons.nightlight_outlined),
-              onPressed: () => push(
-                context,
-                (_) => TonightScreen(
-                  services: widget.services,
-                  onOpen: widget.onOpen,
-                ),
-              ),
-            ),
-          ...widget.actions,
-        ],
-      ),
+      appBar: GlassBar('Trakrr', actions: widget.actions),
       body: Synced(
         resources: [
           if (widget.services.radarr.configured) widget.services.discovery,
@@ -97,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
             seen.add((r.media.isMovie, r.media.id, r.media.title)))
           r,
     ];
-    final recent = services.newest.take(20).toList();
+    final recent = services.arrivals();
     final jellyfin = services.jellyfin.configured;
     // What is half watched first, then the episodes that follow.
     final resume = [if (jellyfin) ...?services.resume.data];
@@ -163,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         if (recent.isNotEmpty) ...[
           const SectionHeader('Recently added'),
-          PosterRail(items: recent, onOpen: widget.onOpen, plain: true),
+          _arrivals(recent),
         ],
         if (jellyfin) ...[
           NowPlaying(
@@ -187,6 +169,56 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// What Jellyfin has that neither server knows of opens in Jellyfin.
+  Widget _arrivals(List<({Media? media, JellyItem? item})> recent) {
+    const width = 122.0;
+    final services = widget.services;
+    return SizedBox(
+      height: PosterRail.heightFor(context, width, plain: true),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: recent.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final (:media, :item) = recent[i];
+          if (media != null) {
+            return PosterCard(
+              media: media,
+              width: width,
+              library: true,
+              plain: true,
+              onTap: () => widget.onOpen(media),
+            );
+          }
+          return Align(
+            alignment: Alignment.topCenter,
+            child: Semantics(
+              button: true,
+              label: item!.title,
+              child: Pressable(
+                onTap: () => openInJellyfin(context, services, item.id),
+                child: SizedBox(
+                  width: width,
+                  height: width * 1.5,
+                  child: Artwork(
+                    url:
+                        '${services.jellyfin.base}/Items/'
+                        '${item.seriesId ?? item.id}/Images/Primary'
+                        '?fillWidth=360&quality=90',
+                    title: item.title,
+                    width: width,
+                    decorative: true,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _waiting() => WaitingSection(
     services: widget.services,
     kind: Kind.all,
@@ -203,12 +235,12 @@ class _HomeScreenState extends State<HomeScreen> {
 class _ComingCard extends StatelessWidget {
   const _ComingCard(this.release, {required this.now, required this.onTap});
 
-  static const _width = 108.0;
+  static const _width = 122.0;
 
-  /// The poster and three lines, which grow with the system font.
+  /// The poster and two lines, which grow with the system font.
   static double heightFor(BuildContext context) {
     final text = MediaQuery.textScalerOf(context);
-    return _width * 1.5 + 8 + (text.scale(12) + text.scale(11) * 2) * 1.6;
+    return _width * 1.5 + 8 + (text.scale(12) + text.scale(11)) * 1.6;
   }
 
   final Release release;
@@ -246,19 +278,29 @@ class _ComingCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              // Day and time apart: together they do not fit a poster.
-              Text(
-                dayLabel(release.day, now),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: when,
-              ),
-              if (at != null)
-                Text(
-                  TimeOfDay.fromDateTime(at).format(context),
-                  maxLines: 1,
-                  style: const TextStyle(color: muted, fontSize: 11),
+              // The day at one end, the time at the other; shrunk to fit.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: _width),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(dayLabel(release.day, now), style: when),
+                      if (at != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Text(
+                            TimeOfDay.fromDateTime(at).format(context),
+                            style: const TextStyle(color: muted, fontSize: 11),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
+              ),
               Text(
                 release.detail,
                 maxLines: 1,

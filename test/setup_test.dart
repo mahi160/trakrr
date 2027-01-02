@@ -426,7 +426,7 @@ void main() {
 
     expect(find.text('Connected'), findsOneWidget);
     expect(find.textContaining('Radarr'), findsWidgets);
-    expect(find.text('Not set up'), findsNWidgets(2));
+    expect(find.text('Not set up'), findsNWidgets(3));
   });
 
   test('which addresses are accepted (B14)', () {

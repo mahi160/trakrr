@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
+import 'bazarr.dart';
 import 'cleanup.dart';
 import 'diagnostics.dart';
 import 'extras.dart';
@@ -135,12 +136,19 @@ class Services implements QueueTarget {
          client: client,
          now: now,
        ),
+       bazarr = Bazarr(
+         urls: [s['bazarrUrl'], s['bazarrAltUrl']],
+         apiKey: s['bazarrKey'],
+         client: client,
+         now: now,
+       ),
        tmdb = Tmdb(key: s['tmdbKey'], client: client) {
     _day = dayOf(now());
   }
 
   final ArrClient sonarr;
   final ArrClient radarr;
+  final Bazarr bazarr;
   final Tmdb tmdb;
   final Jellyfin jellyfin;
 
@@ -174,6 +182,7 @@ class Services implements QueueTarget {
   void reconnect() {
     sonarr.reconnect();
     radarr.reconnect();
+    bazarr.reconnect();
     jellyfin.reconnect();
   }
 
@@ -244,7 +253,7 @@ class Services implements QueueTarget {
 
   List<Media> get owned => [for (final l in libraries) ...?l.data];
 
-  final _added = _Ordered((a, b) => b.added.compareTo(a.added));
+  final _added = _Ordered((a, b) => b.arrived.compareTo(a.arrived));
   final _named = _Ordered((a, b) => a.sortName.compareTo(b.sortName));
   final _sized = _Ordered((a, b) => b.sizeOnDisk.compareTo(a.sizeOnDisk));
 
@@ -859,8 +868,49 @@ class Services implements QueueTarget {
     'enableResumable': 'false',
   });
 
+  /// What Jellyfin received last, newest first.
+  late final latest = _resource<List<JellyItem>>(
+    name: _key(jellyfin, 'latest', jellyfin.userId),
+    maxAge: const Duration(minutes: 1),
+    fetch: () => jellyfin.getBytes('Items', {
+      ..._me,
+      'recursive': 'true',
+      'includeItemTypes': 'Movie,Episode',
+      'sortBy': 'DateCreated',
+      'sortOrder': 'Descending',
+      // A season arriving at once must not crowd out everything else.
+      'limit': '100',
+      'isMissing': 'false',
+    }),
+    parse: (json) => [
+      for (final raw in json['Items'] as List)
+        JellyItem(raw as Map<String, dynamic>),
+    ],
+  );
+
+  /// What arrived last, one entry a title: Jellyfin's word for it, with the
+  /// Sonarr or Radarr title when there is one. Without Jellyfin's answer, the
+  /// titles that have files.
+  List<({Media? media, JellyItem? item})> arrivals([int count = 20]) {
+    final received = jellyfin.configured
+        ? latest.data ?? const <JellyItem>[]
+        : const <JellyItem>[];
+    if (received.isEmpty) {
+      return [
+        for (final m in newest.where((m) => m.hasFiles).take(count))
+          (media: m, item: null),
+      ];
+    }
+    final seen = <String>{};
+    return [
+      for (final item in received)
+        if (seen.add(item.seriesId ?? item.id))
+          (media: mediaFor(item), item: item),
+    ].take(count).toList();
+  }
+
   List<Resource<Object?>> get watching => [
-    if (jellyfin.configured) ...[watched, resume, nextUp],
+    if (jellyfin.configured) ...[watched, resume, nextUp, latest],
   ];
 
   /// What has been watched; empty without Jellyfin.

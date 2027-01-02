@@ -77,6 +77,14 @@ class Media {
   // Parsed once: library sorting reads these for every comparison.
   late final DateTime added =
       DateTime.tryParse(raw['added'] as String? ?? '') ?? DateTime(0);
+
+  /// When its file arrived, or for a show or a title without one, when it was
+  /// added to the server.
+  late final DateTime arrived =
+      DateTime.tryParse(
+        (raw['movieFile'] as Map?)?['dateAdded'] as String? ?? '',
+      ) ??
+      added;
   late final String sortName = title.toLowerCase();
 
   /// The same film or show, whichever list it came from.
@@ -215,7 +223,7 @@ class Media {
   }
 
   /// Rows for the "About" table. [when] words an instant in local time.
-  List<(String, String)> about(String Function(DateTime) when) => [
+  List<(String, String)> about() => [
     if (raw['originalLanguage']?['name'] case final String v) ('Language', v),
     // The line under the title already has the first two.
     if ((raw['genres'] as List? ?? const []).length > 2)
@@ -224,8 +232,6 @@ class Media {
     if (_date('digitalRelease') case final v?) ('Digital', v),
     if (_date('physicalRelease') case final v?) ('Disc', v),
     if (_date('firstAired') case final v?) ('First aired', v),
-    if (DateTime.tryParse(_text('nextAiring') ?? '') case final v?)
-      ('Next episode', when(v.toLocal())),
     if (inLibrary) ...[
       if (added.year > 1) ('Added', dateLabel(added.toLocal())),
       if (sizeOnDisk > 0) ('Size on disk', formatSize(sizeOnDisk)),
@@ -233,12 +239,42 @@ class Media {
     ],
   ];
 
+  /// When the next episode airs, as Sonarr has it.
+  DateTime? get nextAiring =>
+      DateTime.tryParse(_text('nextAiring') ?? '')?.toLocal();
+
+  /// A movie's next release from [today] on, and what kind it is.
+  ({DateTime day, String kind})? nextRelease(DateTime today) {
+    ({DateTime day, String kind})? next;
+    const kinds = {
+      'inCinemas': 'In cinemas',
+      'digitalRelease': 'Digital release',
+      'physicalRelease': 'Disc release',
+    };
+    for (final MapEntry(:key, value: kind) in kinds.entries) {
+      // Release dates are calendar days; zones would shift them.
+      final text = _text(key);
+      if (text == null || text.length < 10) continue;
+      final day = DateTime.tryParse(text.substring(0, 10));
+      if (day == null || day.isBefore(today)) continue;
+      if (next == null || day.isBefore(next.day)) next = (day: day, kind: kind);
+    }
+    return next;
+  }
+
   bool get downloaded {
     if (isMovie) return raw['hasFile'] == true;
     final total = _stats?['episodeCount'] as int? ?? 0;
     final have = _stats?['episodeFileCount'] as int? ?? 0;
     return have > 0 && have >= total;
   }
+
+  /// Whether any of it is on disk. A show sent without counts may have.
+  bool get hasFiles =>
+      downloaded ||
+      sizeOnDisk > 0 ||
+      (!isMovie &&
+          (_stats == null || (_stats!['episodeFileCount'] as int? ?? 0) > 0));
 
   bool get missing {
     if (!inLibrary || downloaded || !monitored) return false;

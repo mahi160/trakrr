@@ -220,6 +220,35 @@ class FakeServers {
   /// Which of a show's episodes Jellyfin marks watched.
   var watchedEpisodes = <int>{};
   var shownInJellyfin = <Map<String, dynamic>>[];
+  var latestInJellyfin = <Map<String, dynamic>>[];
+  var nothingPlaying = false;
+
+  /// What Bazarr says each movie or episode has and lacks.
+  var subtitles = <Map<String, dynamic>>[];
+
+  http.Response _bazarr(http.Request request) => switch (request.url.path) {
+    '/api/system/ping' => json({'status': 'OK'}),
+    '/api/system/status' => json({
+      'data': {'bazarr_version': '1.5.0'},
+    }),
+    '/api/movies' ||
+    '/api/episodes' when request.method == 'GET' => json({'data': subtitles}),
+    '/api/providers/movies' when request.method == 'GET' => json({
+      'data': [
+        {
+          'language': 'en',
+          'provider': 'opensubtitles',
+          'subtitle': 'abc',
+          'release_info': ['Owned.Film.1080p'],
+          'score': 92,
+          'hearing_impaired': 'False',
+          'forced': 'False',
+          'original_format': 'False',
+        },
+      ],
+    }),
+    _ => http.Response('', 204),
+  };
 
   http.Request get post => requests.singleWhere((r) => r.method == 'POST');
 
@@ -259,6 +288,8 @@ class FakeServers {
       '/QuickConnect/Connect' => json({'Authenticated': approved}),
       '/Users/AuthenticateWithQuickConnect' ||
       '/Users/AuthenticateByName' => json(session),
+      '/Items' when request.url.queryParameters['sortBy'] == 'DateCreated' =>
+        json({'Items': latestInJellyfin}),
       '/Items' => json({
         'Items': request.url.queryParameters['filters'] == 'IsPlayed'
             ? history
@@ -284,6 +315,7 @@ class FakeServers {
       '/Shows/NextUp' => json({
         'Items': [episode('Up Next', 2)],
       }),
+      '/Sessions' when nothingPlaying => json(<Object>[]),
       '/Sessions' => json([
         {'UserName': 'idle', 'DeviceName': 'Laptop'},
         {
@@ -466,6 +498,7 @@ class FakeServers {
       }
     }
     if (url.port == 8096) return _jellyfin(request);
+    if (url.port == 6767) return _bazarr(request);
     if (url.path == '/ping') return json({'status': 'OK'});
     final path = url.path.replaceFirst('/api/v3/', '');
     if (path.endsWith('/lookup') && stallLookup != null) {

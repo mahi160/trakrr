@@ -10,10 +10,11 @@ import '../widgets.dart';
 import 'add_sheet.dart';
 import 'details_widgets.dart';
 import 'downloads.dart';
+import 'now_card.dart';
 import 'releases.dart';
+import 'subtitles_card.dart';
 import 'why_card.dart';
 import 'seasons.dart';
-import 'watching.dart';
 import '../glass.dart';
 import '../motion.dart';
 
@@ -31,8 +32,8 @@ class DetailsScreen extends StatefulWidget {
   final Services services;
   final Future<void> Function(Media) onOpen;
 
-  /// The tag of the picture that was tapped to come here.
-  final Object? flight;
+  /// The picture that was tapped to come here.
+  final Tapped? flight;
 
   @override
   State<DetailsScreen> createState() => _DetailsScreenState();
@@ -293,71 +294,25 @@ class _DetailsScreenState extends State<DetailsScreen> {
     );
   }
 
-  Widget _jellyfin(JellyItem item) {
-    final state = item.played
-        ? 'Watched'
-        : !item.isMovie && item.unplayed > 0
-        ? '${item.unplayed} unwatched'
-        : item.progress > 0
-        ? '${(item.progress * 100).round()}% watched'
-        : 'Not watched';
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (item.played)
-                const WatchedMark(size: 22)
-              else
-                const Icon(Icons.radio_button_unchecked, color: muted),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    text: state,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                    children: const [
-                      TextSpan(
-                        text: '  on Jellyfin',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: _busy ? null : () => _mark(item, !item.played),
-                child: Text(item.played ? 'Mark unwatched' : 'Mark watched'),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => openInJellyfin(context, services, item.id),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Play'),
-              ),
-            ],
-          ),
-        ],
+  /// The picture tapped, all the way: another one arriving would swap it under
+  /// the user's eyes.
+  String? get _poster => widget.flight?.url ?? media.poster;
+
+  bool get _hasSubtitles =>
+      services.bazarr.configured && media.inLibrary && media.hasFiles;
+
+  /// Subtitles picked from the menu, for the card to look again.
+  int _subtitlesTaken = 0;
+
+  Future<void> _chooseSubtitles() async {
+    final taken = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            SubtitleOffersScreen(media: media, bazarr: services.bazarr),
       ),
     );
+    if ((taken ?? false) && mounted) setState(() => _subtitlesTaken++);
   }
 
   @override
@@ -382,7 +337,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
         ]),
         builder: (context, _) => Stack(
           children: [
-            if (media.poster != null) Backdrop(url: media.poster!),
+            if (_poster case final url?)
+              Backdrop(url: url, under: widget.flight?.image),
             NotificationListener<ScrollUpdateNotification>(
               onNotification: (scroll) {
                 // Only the page: the rails in it scroll sideways.
@@ -409,11 +365,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   Widget _page(BuildContext context) {
     final media = this.media;
     final extras = _extras;
-    // Small enough that the actions and any download are on the first screen.
-    final posterWidth = (MediaQuery.sizeOf(context).width * 0.4).clamp(
-      130.0,
-      200.0,
-    );
+    const posterWidth = 120.0;
     final cast = extras != null && extras.cast.isNotEmpty
         ? extras.cast
         : _radarrCast;
@@ -424,73 +376,93 @@ class _DetailsScreenState extends State<DetailsScreen> {
     return CustomScrollView(
       slivers: [
         SliverPadding(
+          // Clear of the back button.
           padding: EdgeInsets.only(top: padding.top + 4),
           sliver: _section([
-            Center(
-              child: SizedBox(
-                width: posterWidth,
-                height: posterWidth * 1.5 + 14,
-                child: Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: [
-                    Positioned.fill(
-                      bottom: 14,
-                      child: Flight(
-                        tag: widget.flight,
-                        child: Artwork(
-                          url: media.poster,
-                          title: media.title,
-                          decorative: true,
-                          width: posterWidth,
-                          size: 'w780',
-                          radius: 24,
-                        ),
-                      ),
-                    ),
-                    if (Marked.of(context).statusOf(media) case final status?)
-                      PosterStatus(status),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
             Padding(
               padding: side,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: _summary(media),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: posterWidth,
+                    height: posterWidth * 1.5,
+                    child: Flight(
+                      tag: widget.flight?.tag,
+                      child: Artwork(
+                        url: _poster,
+                        under: widget.flight?.image,
+                        title: media.title,
+                        decorative: true,
+                        width: posterWidth,
+                        size: 'w780',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: _summary(media),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Padding(padding: side, child: _actions(media)),
+            Grows(
+              key: const ValueKey('now'),
+              child: NowCard(
+                media: media,
+                services: services,
+                changes: _changes,
+                item: _onJellyfin,
+                onMark: _mark,
+              ),
+            ),
             if (media.inLibrary)
-              Downloads(
+              Grows(
                 key: const ValueKey('downloads'),
-                media: media,
-                services: services,
-                changes: _changes,
-                onFinished: () {
-                  _library.load(force: true);
-                  for (final queue in services.queues) {
-                    queue.load(force: true);
-                  }
-                },
+                child: Downloads(
+                  media: media,
+                  services: services,
+                  changes: _changes,
+                  onFinished: () {
+                    _library.load(force: true);
+                    for (final queue in services.queues) {
+                      queue.load(force: true);
+                    }
+                  },
+                ),
               ),
             if (media.inLibrary)
-              WhyCard(
-                // Asked afresh once any of these has changed.
-                key: ValueKey((
-                  'why',
-                  media.monitored,
-                  media.state?.label,
-                  media.qualityProfileId,
-                )),
-                media: media,
-                services: services,
-                changes: _changes,
-                onQuality: _quality,
+              Grows(
+                key: const ValueKey('why'),
+                child: WhyCard(
+                  // Asked afresh once any of these has changed.
+                  key: ValueKey((
+                    media.monitored,
+                    media.state?.label,
+                    media.qualityProfileId,
+                  )),
+                  media: media,
+                  services: services,
+                  changes: _changes,
+                  onQuality: _quality,
+                ),
               ),
-            if (_onJellyfin case final item?) _jellyfin(item),
+            if (_hasSubtitles)
+              Grows(
+                key: const ValueKey('subtitles'),
+                child: SubtitlesCard(
+                  // A new file has subtitles of its own.
+                  key: ValueKey((media.id, media.sizeOnDisk)),
+                  media: media,
+                  services: services,
+                  changes: _changes,
+                  taken: _subtitlesTaken,
+                ),
+              ),
             if (media.overview.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
@@ -557,10 +529,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   style: const TextStyle(color: muted),
                 ),
               ),
-            if (media.about(
-                  (at) => whenLabel(context, at, widget.services.now()),
-                )
-                case final rows when rows.isNotEmpty) ...[
+            if (media.about() case final rows when rows.isNotEmpty) ...[
               const SectionHeader('About'),
               Padding(padding: side, child: AboutTable(rows)),
             ],
@@ -587,40 +556,42 @@ class _DetailsScreenState extends State<DetailsScreen> {
     return [
       Text(
         media.title,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          fontSize: 22,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+        ),
       ),
+      const SizedBox(height: 4),
+      Text(media.facts, style: const TextStyle(color: muted, fontSize: 12)),
       if (media.byline != null)
         Text(
           media.byline!,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
-      const SizedBox(height: 6),
-      Text(
-        media.facts,
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: muted, fontSize: 13),
-      ),
       if (state.isNotEmpty) ...[
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
           state.toUpperCase(),
-          textAlign: TextAlign.center,
           style: TextStyle(
             color: context.accentText,
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: FontWeight.w700,
           ),
         ),
       ],
-      const SizedBox(height: 16),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 16,
-        runSpacing: 8,
-        children: [for (final r in media.ratings) RatingBadge(r)],
-      ),
+      if (Marked.of(context).statusOf(media) case final status?) ...[
+        const SizedBox(height: 6),
+        StatusLabel(status, size: 12),
+      ],
+      if (media.ratings.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          children: [for (final r in media.ratings) RatingBadge(r)],
+        ),
+      ],
     ];
   }
 
@@ -689,6 +660,13 @@ class _DetailsScreenState extends State<DetailsScreen> {
             Expanded(
               child: media.inLibrary
                   ? FilledButton.icon(
+                      // With it all here, playing is the thing to do.
+                      style: media.downloaded
+                          ? FilledButton.styleFrom(
+                              backgroundColor: outline,
+                              foregroundColor: Colors.white,
+                            )
+                          : null,
                       onPressed: _busy
                           ? null
                           : () => _changes.run(
@@ -776,6 +754,11 @@ class _DetailsScreenState extends State<DetailsScreen> {
                     ),
                     child: const Text('Refresh and scan'),
                   ),
+                  if (media.isMovie && _hasSubtitles)
+                    PopupMenuItem(
+                      value: _chooseSubtitles,
+                      child: const Text('Choose subtitles'),
+                    ),
                   PopupMenuItem(value: _delete, child: const Text('Delete')),
                 ],
               ),

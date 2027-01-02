@@ -30,30 +30,6 @@ class Diagnosis {
   final Offer? offer;
 }
 
-/// A calendar date as the server writes it, not moved to local time.
-DateTime? _day(Object? text) => text is String && text.length >= 10
-    ? DateTime.tryParse(text.substring(0, 10))
-    : null;
-
-String _notOut(Media m, DateTime now) {
-  final today = dayOf(now);
-  DateTime? ahead(String key) {
-    final day = _day(m.raw[key]);
-    return day != null && day.isAfter(today) ? day : null;
-  }
-
-  if (ahead('digitalRelease') case final day?) {
-    return 'Not out at home yet. The digital release is on ${dateLabel(day)}.';
-  }
-  if (ahead('physicalRelease') case final day?) {
-    return 'Not out at home yet. The disc is released on ${dateLabel(day)}.';
-  }
-  if (ahead('inCinemas') case final day?) {
-    return 'Not released yet. It is in cinemas from ${dateLabel(day)}.';
-  }
-  return 'Not out at home yet, and no date has been announced.';
-}
-
 /// Newest first; a season released at once goes by its numbers.
 int _newest(Map<String, dynamic> a, Map<String, dynamic> b) {
   for (final key in ['airDateUtc', 'seasonNumber', 'episodeNumber']) {
@@ -73,7 +49,8 @@ final _blocking = RegExp(
 );
 
 /// What is known without asking the indexers; null when there is nothing to
-/// explain, such as while it is downloading, which the page already shows.
+/// explain or do, such as while it is downloading, which the page already
+/// shows.
 /// [episodeId] asks about that episode of a show instead of the newest missing.
 Future<Diagnosis?> findWhy(Services services, Media m, {int? episodeId}) async {
   if (!m.inLibrary) return null;
@@ -90,9 +67,8 @@ Future<Diagnosis?> findWhy(Services services, Media m, {int? episodeId}) async {
         fixes: const [Fix.monitor],
       );
     }
-    if (m.raw['isAvailable'] == false) {
-      return Diagnosis(_notOut(m, services.now()));
-    }
+    // Not out yet: nothing to do, and the page says when it will be.
+    if (m.raw['isAvailable'] == false) return null;
   } else {
     final now = services.now();
     final coming = {

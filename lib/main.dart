@@ -926,17 +926,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       child: Scaffold(
         // Pages run under the glass of the bar.
         extendBody: true,
-        body: FadeOnChange(
-          value: _tab,
-          child: IndexedStack(
-            index: _tab,
-            children: [
-              for (var i = 0; i <= _search; i++)
-                _visited.contains(i)
-                    ? _page(i, services)
-                    : const SizedBox.shrink(),
-            ],
-          ),
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            for (var i = 0; i <= _search; i++)
+              _visited.contains(i)
+                  ? _page(i, services)
+                  : const SizedBox.shrink(),
+          ],
         ),
         // Settings is reached from Home and left by going back.
         bottomNavigationBar: _tab == _settingsTab

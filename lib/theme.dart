@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diagnostics.dart';
+import 'motion.dart';
 
 /// The colours the app can be tinted with. White reads on [color]; [text] is
 /// it lightened, to stay readable as small text. None is a status colour.
@@ -84,6 +85,9 @@ ThemeData buildTheme(Accent accent) {
     colorScheme: colors,
     fontFamily: 'SplineSans',
     scaffoldBackgroundColor: background,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {TargetPlatform.android: CoverTransition()},
+    ),
     // Headers are glass: the bar itself paints nothing.
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,

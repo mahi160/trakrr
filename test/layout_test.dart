@@ -518,7 +518,7 @@ void main() {
     await start(tester);
     await open(tester, 'Settings');
     // Radarr has both; Sonarr, Jellyfin and TMDB do not.
-    expect(find.text('Not set up'), findsNWidgets(3));
+    expect(find.text('Not set up'), findsNWidgets(4));
   });
 
   testWidgets('skipping everything says what is still needed', (tester) async {

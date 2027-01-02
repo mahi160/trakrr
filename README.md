@@ -1,10 +1,10 @@
 # Trakrr
 
-A small Android app for my own Sonarr, Radarr and Jellyfin.
+A small Android app for my own Sonarr, Radarr, Jellyfin and Bazarr.
 
 - **Home**: trending movies and shows you do not have yet, the next release of
-  each title that is not downloaded yet, with its local time, and what was added
-  recently, then what is playing and continue watching (half-watched first, then
+  each title that is not downloaded yet, with its local time, and what Jellyfin
+  received last, then what is playing and continue watching (half-watched first, then
   the next episodes)
 - Every tab has Activity and Settings at the top; Activity counts stuck
   downloads and server problems
@@ -19,8 +19,9 @@ A small Android app for my own Sonarr, Radarr and Jellyfin.
 - **Collections**: film series you own part of, and what is missing
 - **History** (Jellyfin, from Activity): what you watched, with counts and hours
 - **Search**: finds shows and movies together as you type, then add them
-- **Title page**: file details, live download progress, seasons and episodes,
-  cast, where to watch, similar titles and the rest of the collection. Search
+- **Title page**: first, what is playing or what to watch next, and when the
+  next episode or release is. Then file details, live download progress,
+  seasons and episodes, cast, where to watch, similar titles and the rest of the collection. Search
   for releases or pick one by hand, change monitoring or quality, and delete
   (files are kept unless you tick the box)
 - **Settings**: a row for each server saying whether it answers; tap one to
@@ -41,10 +42,18 @@ deleted, as long as Trakrr saw it as watched first. Settings has five colours.
 
 ## Why isn't it here?
 
-The page of a missing title says why: not monitored, not out yet, a server
-problem that stops downloads, or a download that failed. Otherwise "Find out
-why" asks the indexers, and says whether a release fits (and downloads it) or
-why each was turned down. The page searches nothing until you tap.
+The page of a missing title says why when there is something to do about it:
+not monitored, a server problem that stops downloads, or a download that failed.
+Otherwise, for something that is out, "Find out why" asks the indexers, and says
+whether a release fits (and downloads it) or why each was turned down. The page
+searches nothing until you tap.
+
+## Subtitles
+
+With Bazarr, the page of a downloaded title says which subtitles are missing.
+"Find missing" lets Bazarr search; "Choose one" asks the providers and lists
+what they offer. A show lists the episodes that lack something. A movie that
+lacks nothing has "Choose subtitles" in its menu.
 
 ## Adding in a hurry
 
@@ -66,12 +75,10 @@ Something monitored that has been out for a day and is still not here is told of
 once, with the reason; finding it can mean one indexer search. Tapping a
 notification opens the title, or Activity for a stuck download.
 
-## Tonight and disk space
+## Disk space
 
-With Jellyfin, the moon on Home picks one thing to watch in the time you have:
-what you started first, then next episodes and unwatched films. Activity says
-when a disk will be full if it keeps growing as it did over the last 30 days,
-and how much of the library has been watched.
+Activity says when a disk will be full if it keeps growing as it did over the
+last 30 days, and, with Jellyfin, how much of the library has been watched.
 
 ## Adding while away from the servers
 
@@ -127,7 +134,8 @@ Settings changes them later. For each server:
   address is only encrypted while Tailscale is on
 - addresses take `http://` or `https://`, a port and a URL base; not a user
   name, password, `?` or `#`
-- API key (Sonarr/Radarr: Settings > General > Security)
+- API key (Sonarr/Radarr: Settings > General > Security; Bazarr: Settings >
+  General). Bazarr is optional and set up under Settings, on port 6767
 
 Jellyfin takes no key: sign in with a Quick Connect code, or with a password
 that is sent once and not stored.

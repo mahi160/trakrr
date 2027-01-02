@@ -3,15 +3,15 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import '../extras.dart';
-import '../media.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
 /// The poster, blurred and faded into the page.
 class Backdrop extends StatelessWidget {
-  const Backdrop({super.key, required this.url});
+  const Backdrop({super.key, required this.url, this.under});
 
   final String url;
+  final ImageProvider? under;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +27,13 @@ class Backdrop extends StatelessWidget {
               ClipRect(
                 child: ImageFiltered(
                   imageFilter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
-                  child: Artwork(url: url, title: '', width: 60, radius: 0),
+                  child: Artwork(
+                    url: url,
+                    under: under,
+                    title: '',
+                    width: 60,
+                    radius: 0,
+                  ),
                 ),
               ),
               const DecoratedBox(
@@ -43,27 +49,6 @@ class Backdrop extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The status, on a pill that reads over any poster.
-class PosterStatus extends StatelessWidget {
-  const PosterStatus(this.status, {super.key});
-
-  final Status status;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xF2221F25),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 8)],
-      ),
-      child: StatusLabel(status, size: 12),
     );
   }
 }

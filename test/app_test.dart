@@ -245,7 +245,7 @@ void main() {
     await open(tester, 'Library');
     await tapText(tester, 'Owned Film');
     DetailsScreen page() => tester.widget(find.byType(DetailsScreen));
-    final tag = page().flight;
+    final tag = page().flight?.tag;
     expect(tag, isNotNull);
     expect(
       find.byWidgetPredicate((w) => w is Hero && w.tag == tag),
@@ -514,6 +514,7 @@ void main() {
       'statistics': {'episodeFileCount': 0, 'episodeCount': 1},
     });
     await start(tester);
+    await open(tester, 'Library');
     await tapText(tester, 'My Show');
     await tester.scrollUntilVisible(
       find.text('Season 1'),
@@ -666,6 +667,7 @@ void main() {
   testWidgets('season changes wait for each other', (tester) async {
     servers.shows.add(myShow());
     await start(tester);
+    await open(tester, 'Library');
     await tapText(tester, 'My Show');
     await centre(tester, find.byTooltip('Season 2 options'));
     servers.stalls['PUT series/3'] = Completer<void>();
@@ -903,6 +905,7 @@ void main() {
     servers.shows.add(myShow());
     servers.episodes = 600;
     await start(tester);
+    await open(tester, 'Library');
     await tapText(tester, 'My Show');
     final page = find
         .descendant(
@@ -1078,11 +1081,144 @@ void main() {
     expect(find.byType(DetailsScreen), findsNothing);
   });
 
-  testWidgets('tonight offers one thing to watch', (tester) async {
+  testWidgets('recently added is what Jellyfin received last', (tester) async {
     configure(signedIn);
+    // A film Radarr has known for years, and one only Jellyfin knows.
+    servers.movies.first['added'] = '2020-01-01T00:00:00Z';
+    servers.latestInJellyfin = [
+      {'Id': 'film', 'Name': 'Owned Film', 'Type': 'Movie'},
+      {'Id': 'x', 'Name': 'Only In Jellyfin', 'Type': 'Movie'},
+    ];
     await start(tester);
-    await tester.tap(find.byTooltip('Tonight'));
+
+    await reveal(tester, find.text('Recently added'));
     await tester.pumpAndSettle();
-    expect(find.text('Play'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Owned Film')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('^Only In Jellyfin')), findsOneWidget);
+  });
+
+  testWidgets('a film with all its subtitles has them in the menu', (
+    tester,
+  ) async {
+    configure({'bazarrUrl': 'home:6767', 'bazarrKey': 'b'});
+    servers.subtitles = [
+      {
+        'subtitles': [
+          {'name': 'Bangla', 'code2': 'bn'},
+        ],
+        'missing_subtitles': <Object>[],
+      },
+    ];
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'Owned Film');
+    expect(find.text('Subtitles'), findsNothing);
+
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Choose subtitles');
+    await tapText(tester, 'Owned.Film.1080p');
+    expect(servers.post.url.path, '/api/providers/movies');
+    // Bazarr is looked at for a minute after being asked.
+    await tester.pump(const Duration(minutes: 2));
+  });
+
+  testWidgets('bazarr finds and picks subtitles for a movie', (tester) async {
+    configure({'bazarrUrl': 'home:6767', 'bazarrKey': 'b'});
+    servers.subtitles = [
+      {
+        'subtitles': [
+          {'name': 'Bangla', 'code2': 'bn'},
+        ],
+        'missing_subtitles': [
+          {'name': 'English', 'code2': 'en'},
+        ],
+      },
+    ];
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'Owned Film');
+    expect(find.text('Bangla'), findsOneWidget);
+    expect(find.text('Missing: English'), findsOneWidget);
+
+    await tapText(tester, 'Choose one');
+    await tapText(tester, 'Owned.Film.1080p');
+    expect(servers.post.url.path, '/api/providers/movies');
+    expect(jsonDecode(servers.post.body), containsPair('subtitle', 'abc'));
+    expect(servers.post.headers['X-API-KEY'], 'b');
+
+    await tapText(tester, 'Find missing');
+    expect(
+      jsonDecode(servers.only('PATCH').body),
+      containsPair('action', 'search-missing'),
+    );
+    // Bazarr is looked at for a minute after being asked.
+    await tester.pump(const Duration(minutes: 2));
+  });
+  for (final watching in [true, false]) {
+    final now = watching ? 'what is playing' : 'what to watch next';
+    testWidgets('a show page leads with $now', (tester) async {
+      configure(signedIn);
+      servers.nothingPlaying = !watching;
+      servers.shows.add({
+        'id': 3,
+        'tvdbId': 42,
+        'title': 'My Show',
+        'monitored': true,
+        'nextAiring': '2026-03-11T12:00:00Z',
+        'seasons': <Object>[],
+      });
+      servers.shownInJellyfin = [
+        {
+          'Id': 'show',
+          'Name': 'My Show',
+          'Type': 'Series',
+          'ProviderIds': {'Tvdb': '42'},
+          'UserData': {'UnplayedItemCount': 2},
+        },
+      ];
+      servers.episodeFiles = [
+        for (var i = 1; i <= 3; i++)
+          {
+            'id': 30 + i,
+            'seasonNumber': 1,
+            'episodeNumber': i,
+            'title': 'Part $i',
+            'airDateUtc': '2026-03-1${i == 3 ? 1 : 0}T12:00:00Z',
+            'monitored': true,
+          },
+      ];
+      servers.watchedEpisodes = {1};
+      await start(tester);
+      await open(tester, 'Library');
+      await tapText(tester, 'My Show');
+
+      expect(find.text('Next episode'), findsOneWidget);
+      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('S1 • E3 - Part 3'), findsOneWidget);
+      if (watching) {
+        expect(find.text('Playing now'), findsOneWidget);
+        expect(find.text('S1 • E3 - On Screen'), findsOneWidget);
+        expect(find.text('Play'), findsNothing);
+      } else {
+        expect(find.text('Up next'), findsOneWidget);
+        expect(find.text('S1 • E2'), findsOneWidget);
+        expect(find.text('Play'), findsOneWidget);
+      }
+    });
+  }
+
+  testWidgets('a film not out yet says when it will be', (tester) async {
+    servers.movies.first
+      ..['hasFile'] = false
+      ..['inCinemas'] = '2026-01-01T00:00:00Z'
+      ..['digitalRelease'] = '2026-03-20T00:00:00Z';
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'Owned Film');
+
+    expect(find.text('Digital release'), findsOneWidget);
+    expect(find.text('Fri 20 Mar'), findsOneWidget);
+    expect(find.text('in 10 days'), findsOneWidget);
   });
 }

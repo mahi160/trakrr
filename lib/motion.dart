@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'media.dart';
+import 'posters.dart';
 
 /// Tappable, and dips while it is pressed.
 class Pressable extends StatefulWidget {
@@ -56,14 +57,16 @@ class PosterHold extends InheritedWidget {
   bool updateShouldNotify(PosterHold old) => handler != old.handler;
 }
 
-/// Which picture was last tapped, for the title page to grow it from.
-Object? _tapped;
+/// The picture that was tapped: where it flies from, and what it shows.
+typedef Tapped = ({Object tag, String? url, ImageProvider? image});
 
-/// The tapped picture's tag, once: a page opened any other way has none.
-Object? takeFlight() {
-  final tag = _tapped;
+Tapped? _tapped;
+
+/// The tapped picture, once: a page opened any other way has none.
+Tapped? takeFlight() {
+  final tapped = _tapped;
   _tapped = null;
-  return tag;
+  return tapped;
 }
 
 /// A poster that grows into its title page. Each has a tag of its own, as one
@@ -82,7 +85,7 @@ class FlyingCard extends StatefulWidget {
   /// [picture] wraps what flies.
   final Widget Function(
     BuildContext context,
-    Widget Function(Widget art) picture,
+    Widget Function(Artwork art) picture,
   )
   builder;
 
@@ -92,15 +95,19 @@ class FlyingCard extends StatefulWidget {
 
 class _FlyingCardState extends State<FlyingCard> {
   final _tag = UniqueKey();
+  Artwork? _art;
 
   @override
   Widget build(BuildContext context) => Pressable(
     onHold: widget.onHold,
     onTap: () {
-      _tapped = _tag;
+      _tapped = (tag: _tag, url: _art?.url, image: _art?.provider(context));
       widget.onTap();
     },
-    child: widget.builder(context, (art) => Flight(tag: _tag, child: art)),
+    child: widget.builder(context, (art) {
+      _art = art;
+      return Flight(tag: _tag, child: art);
+    }),
   );
 }
 
@@ -126,40 +133,38 @@ class Flight extends StatelessWidget {
   }
 }
 
-/// Fades its child in again whenever [value] changes, keeping its state.
-class FadeOnChange extends StatefulWidget {
-  const FadeOnChange({super.key, required this.value, required this.child});
+/// A page fades in over the one before it, which stays as it is until covered:
+/// nothing blinks, and a flying poster is all that moves.
+class CoverTransition extends PageTransitionsBuilder {
+  const CoverTransition();
 
-  final Object value;
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 260);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => FadeTransition(
+    opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+    child: child,
+  );
+}
+
+/// Makes room for what arrives late, rather than jumping.
+class Grows extends StatelessWidget {
+  const Grows({super.key, required this.child});
+
   final Widget child;
 
   @override
-  State<FadeOnChange> createState() => _FadeOnChangeState();
-}
-
-class _FadeOnChangeState extends State<FadeOnChange>
-    with SingleTickerProviderStateMixin {
-  late final _fade = AnimationController(
-    vsync: this,
+  Widget build(BuildContext context) => AnimatedSize(
     duration: const Duration(milliseconds: 220),
-    value: 1,
+    curve: Curves.easeOutCubic,
+    alignment: Alignment.topCenter,
+    child: SizedBox(width: double.infinity, child: child),
   );
-  late final _opacity = CurvedAnimation(parent: _fade, curve: Curves.easeOut);
-
-  @override
-  void didUpdateWidget(FadeOnChange old) {
-    super.didUpdateWidget(old);
-    if (widget.value != old.value) _fade.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _opacity.dispose();
-    _fade.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _opacity, child: widget.child);
 }

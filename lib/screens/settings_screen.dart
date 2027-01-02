@@ -5,7 +5,6 @@ import '../api.dart';
 import '../data.dart';
 import '../glass.dart';
 import '../jellyfin.dart';
-import '../motion.dart';
 import '../queue.dart';
 import '../settings.dart';
 import '../store.dart';
@@ -72,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'sonarr': 'Sonarr',
     'radarr': 'Radarr',
     'jellyfin': 'Jellyfin',
+    'bazarr': 'Bazarr',
     'tmdb': 'TMDB',
   };
 
@@ -133,16 +133,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (widget.settings['${prefix}Url'].isNotEmpty ||
           widget.settings['${prefix}AltUrl'].isNotEmpty);
 
-  Future<void> _test({required bool movies}) async {
-    final prefix = movies ? 'radarr' : 'sonarr';
-    if (addressProblem(_fields, prefix) case final problem?) {
+  Future<void> _test(String section) async {
+    if (addressProblem(_fields, section) case final problem?) {
       return _say(problem);
     }
-    final arr = _services.arr(movies: movies);
+    final services = _services;
     String result;
     try {
-      await arr.test();
-      result = '${arr.name} connected.';
+      await (section == 'bazarr'
+          ? services.bazarr.test()
+          : services.arr(movies: section == 'radarr').test());
+      result = '${_names[section]} connected.';
     } catch (e) {
       result = '$e';
     }
@@ -329,7 +330,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       queue: widget.queue,
       version: widget.updater.version,
     );
-    if (section == 'jellyfin') {
+    if (section == 'bazarr') {
+      await saved.bazarr.test();
+    } else if (section == 'jellyfin') {
       await saved.jellyfin.get(
         'System/Info/Public',
         null,
@@ -365,6 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _server('sonarr', Icons.live_tv_rounded),
       _server('radarr', Icons.movie_filter_rounded),
       _server('jellyfin', Icons.play_circle_rounded),
+      _server('bazarr', Icons.subtitles_rounded),
     ]),
     _Group('Show lists', [
       _Row(
@@ -421,6 +425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ...switch (section) {
         'sonarr' => arrFields(_fields, 'Sonarr', 'sonarr', 8989),
         'radarr' => arrFields(_fields, 'Radarr', 'radarr', 7878),
+        'bazarr' => arrFields(_fields, 'Bazarr', 'bazarr', 6767),
         'jellyfin' when signedIn => [
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -458,10 +463,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onPressed: _saving ? null : _save,
         child: const Text('Save'),
       ),
-      if (section == 'sonarr' || section == 'radarr') ...[
+      if (const ['sonarr', 'radarr', 'bazarr'].contains(section)) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: () => _test(movies: section == 'radarr'),
+          onPressed: () => _test(section),
           icon: const Icon(Icons.wifi_tethering, size: 18),
           label: Text('Test ${_names[section]}'),
         ),
@@ -488,18 +493,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ? widget.onBack
             : () => widget.section.value = null,
       ),
-      body: FadeOnChange(
-        value: section ?? '',
-        // A scroll position of its own for each page.
-        child: Builder(
-          key: ValueKey(section),
-          builder: (context) => SingleChildScrollView(
-            padding:
-                pagePadding(context) + const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: section == null ? _list() : _details(section),
-            ),
+      // A scroll position of its own for each page.
+      body: Builder(
+        key: ValueKey(section),
+        builder: (context) => SingleChildScrollView(
+          padding:
+              pagePadding(context) + const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: section == null ? _list() : _details(section),
           ),
         ),
       ),
