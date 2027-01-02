@@ -73,7 +73,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     // The results on screen are still those of what was typed before.
     final pending = _term.length >= 2 && widget.query.text.trim() != _term;
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassBar(
         'Search',

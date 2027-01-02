@@ -658,7 +658,7 @@ Future<void> startApp(
 
 /// A way to a page: its name in the navigation bar, or a button's tooltip.
 Finder tabButton(String tab) => NavBar.tabs.any((t) => t.$1 == tab)
-    ? find.descendant(of: find.byType(NavBar), matching: find.text(tab))
+    ? find.descendant(of: find.byType(NavBar), matching: find.byTooltip(tab))
     : find.byTooltip(tab);
 
 /// Scrolls [target] to the middle: the edges of a page are under glass.

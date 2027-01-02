@@ -38,7 +38,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: const GlassBar('History'),
       body: Synced(

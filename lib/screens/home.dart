@@ -64,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // The header is outside the page, so settings stay in reach when no server
     // answers.
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(GlassBar.height),

@@ -32,7 +32,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.services;
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassBar('Discover', actions: widget.actions),
       body: Synced(

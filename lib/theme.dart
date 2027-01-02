@@ -25,17 +25,24 @@ const gutter = 20.0;
 /// The face of names, dates and headings.
 const display = 'BigShoulders';
 
-/// Near black and white, so the posters are the only colour.
+/// The app's own colour. A title page takes its poster's instead.
+const fuchsia = Color(0xFFD6248A);
+
+/// Near black, for what has no artwork to colour it. [fuchsia] marks only what
+/// is chosen, switched on or to be done next; the greys stay grey.
 ThemeData buildTheme() => _theme(
   ColorScheme.fromSeed(
-    seedColor: const Color(0xFF808080),
+    seedColor: fuchsia,
     brightness: Brightness.dark,
-    dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
   ).copyWith(
-    primary: Colors.white,
-    secondary: Colors.white,
-    onPrimary: Colors.black,
-    secondaryContainer: const Color(0xFF2B2B2F),
+    primary: fuchsia,
+    // Lightened, to stay readable as small text.
+    secondary: const Color(0xFFEE5FAE),
+    onPrimary: Colors.white,
+    secondaryContainer: Color.alphaBlend(
+      fuchsia.withValues(alpha: 0.22),
+      const Color(0xFF1C1C1F),
+    ),
     onSecondaryContainer: Colors.white,
     surface: const Color(0xFF0E0E10),
     onSurface: Colors.white,

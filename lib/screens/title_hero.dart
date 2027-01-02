@@ -39,7 +39,6 @@ class TitleHero extends StatelessWidget {
     // Clear of the buttons, and short enough to leave the rest in view.
     final width = min(size.width - 140, size.height * 0.3).clamp(100.0, 340.0);
     final colors = Theme.of(context).colorScheme;
-    final rating = media.ratings.firstOrNull;
     return Stack(
       children: [
         if (url case final url?)
@@ -108,27 +107,10 @@ class TitleHero extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (rating != null)
-                          Semantics(
-                            label: '${rating.source} ${rating.value}',
-                            excludeSemantics: true,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 18,
-                                  color: colors.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  rating.value,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        for (final rating in media.headlineRatings)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 14),
+                            child: _Rating(rating.source, rating.value),
                           ),
                       ],
                     ),
@@ -170,4 +152,75 @@ class TitleName extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _Rating extends StatelessWidget {
+  const _Rating(this.source, this.value);
+
+  final String source;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final tomato = source == 'Rotten';
+    return Semantics(
+      label: '${tomato ? 'Rotten Tomatoes' : source} $value',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          if (tomato)
+            CustomPaint(
+              size: const Size.square(16),
+              // Below 60% is what Rotten Tomatoes calls rotten.
+              painter: _Tomato(fresh: int.parse(value.split('%').first) >= 60),
+            )
+          else
+            Icon(
+              Icons.star_rounded,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          SizedBox(width: tomato ? 5 : 4),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tomato, red when fresh and green when rotten.
+class _Tomato extends CustomPainter {
+  const _Tomato({required this.fresh});
+
+  final bool fresh;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    canvas.drawOval(
+      Rect.fromLTRB(w * 0.04, w * 0.2, w * 0.96, w),
+      Paint()..color = Color(fresh ? 0xFFFA4B32 : 0xFF8A9A3A),
+    );
+    // Its leaves, and the stalk.
+    final leaves = Path()
+      ..moveTo(w * 0.5, w * 0.25)
+      ..lineTo(w * 0.56, 0)
+      ..lineTo(w * 0.62, w * 0.18)
+      ..lineTo(w * 0.84, w * 0.17)
+      ..lineTo(w * 0.66, w * 0.3)
+      ..lineTo(w * 0.72, w * 0.46)
+      ..lineTo(w * 0.5, w * 0.34)
+      ..lineTo(w * 0.28, w * 0.46)
+      ..lineTo(w * 0.34, w * 0.3)
+      ..lineTo(w * 0.16, w * 0.17)
+      ..lineTo(w * 0.42, w * 0.2)
+      ..close();
+    canvas.drawPath(leaves, Paint()..color = const Color(0xFF3FAE49));
+  }
+
+  @override
+  bool shouldRepaint(_Tomato old) => old.fresh != fresh;
 }

@@ -15,7 +15,7 @@
         android:maxLines="1"
         android:paddingBottom="4dp"
         android:text="Coming up"
-        android:textColor="#FFFFFF"
+        android:textColor="#EE5FAE"
         android:textSize="13sp"
         android:textStyle="bold" />
 

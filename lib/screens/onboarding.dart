@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../glass.dart';
 import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -17,16 +18,6 @@ const _services = [
   (step: _Step.jellyfin, name: 'Jellyfin', icon: Icons.play_circle_rounded),
   (step: _Step.tmdb, name: 'TMDB', icon: Icons.auto_awesome_rounded),
 ];
-
-/// The light over each step: its own colour, as a title page has its poster's.
-const _glows = {
-  _Step.welcome: Color(0xFFD6248A),
-  _Step.sonarr: Color(0xFF2E9BE8),
-  _Step.radarr: Color(0xFFE8A321),
-  _Step.jellyfin: Color(0xFF9B59D0),
-  _Step.tmdb: Color(0xFF17B3B0),
-  _Step.done: Color(0xFF35B978),
-};
 
 /// First-run setup, one service at a time.
 class OnboardingScreen extends StatefulWidget {
@@ -244,20 +235,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// This step's colour, coming from above and turning into the next one's.
-  Widget _light(Widget child) => TweenAnimationBuilder<Color?>(
-    tween: ColorTween(end: _glows[_step]),
-    duration: const Duration(milliseconds: 600),
+  /// The app's light, moving across as the steps do.
+  Widget _light(Widget child) => TweenAnimationBuilder<double>(
+    tween: Tween(end: _step.index / (_Step.values.length - 1)),
+    duration: const Duration(milliseconds: 700),
+    curve: Curves.easeInOutCubic,
     child: child,
-    builder: (context, colour, child) => DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0.6, -1.1),
-          radius: 1.3,
-          colors: [colour!.withValues(alpha: 0.5), colour.withValues(alpha: 0)],
-        ),
-      ),
-      child: child,
+    builder: (context, along, child) => Glow(
+      from: Alignment(along * 2 - 1, -1.1),
+      strength: 0.3,
+      child: child!,
     ),
   );
 
@@ -547,7 +534,7 @@ class _Badge extends StatelessWidget {
       width: 76,
       height: 76,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: context.accent.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Icon(icon, size: 40),
@@ -572,10 +559,10 @@ class _Feature extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: context.accent.withValues(alpha: 0.12),
+              color: Colors.white.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(icon, color: context.accent),
+            child: Icon(icon),
           ),
           const SizedBox(width: 14),
           Expanded(

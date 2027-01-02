@@ -29,7 +29,7 @@ class CollectionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = services.library(movies: true);
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: const GlassBar('Collections'),
       body: Synced(

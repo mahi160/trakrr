@@ -1315,6 +1315,30 @@ void main() {
     expect(find.text('16 Apr 2024'), findsNWidgets(2));
   });
 
+  testWidgets('a movie shows its Rotten Tomatoes score beside IMDb', (
+    tester,
+  ) async {
+    servers.movieLookup = [
+      {
+        'tmdbId': 61,
+        'title': 'Far Film',
+        'ratings': {
+          'imdb': {'value': 8.5},
+          'tmdb': {'value': 8.2},
+          'rottenTomatoes': {'value': 92},
+        },
+      },
+    ];
+    await start(tester);
+    await search(tester);
+    await tapText(tester, 'Far Film');
+
+    expect(find.bySemanticsLabel('IMDb 8.5'), findsOneWidget);
+    expect(find.bySemanticsLabel('Rotten Tomatoes 92%'), findsOneWidget);
+    // About lists only what is not already beside the name.
+    expect(find.text('TMDB 82%'), findsOneWidget);
+  });
+
   testWidgets('trending is swiped through and added from home', (tester) async {
     servers.discovered = [
       {'title': 'Hot Film', 'tmdbId': 60, 'isTrending': true},

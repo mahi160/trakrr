@@ -471,7 +471,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final section = widget.section.value;
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassBar(
         _names[section] ?? 'Settings',
@@ -513,7 +513,7 @@ class _Group extends StatelessWidget {
           child: Text(
             title,
             style: TextStyle(
-              color: context.accentText,
+              color: muted,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -554,8 +554,8 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     leading: CircleAvatar(
-      backgroundColor: context.accent.withValues(alpha: 0.18),
-      foregroundColor: context.accentText,
+      backgroundColor: Colors.white.withValues(alpha: 0.07),
+      foregroundColor: Colors.white,
       child: Icon(icon, size: 20),
     ),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),

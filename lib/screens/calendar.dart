@@ -34,7 +34,7 @@ class CalendarScreen extends StatelessWidget {
       for (final r in services.releases)
         if (kind.includes(r.media)) r,
     ];
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: const GlassBar('Releases'),
       body: releases.isEmpty

@@ -193,6 +193,12 @@ class Media {
     ];
   }
 
+  /// The ratings beside a title's name: the first, and Rotten Tomatoes'.
+  List<({String source, String value})> get headlineRatings => [
+    for (final (i, r) in ratings.indexed)
+      if (i == 0 || r.source == 'Rotten') r,
+  ];
+
   int get sizeOnDisk =>
       (raw['sizeOnDisk'] ?? _stats?['sizeOnDisk']) as int? ?? 0;
 
@@ -255,11 +261,14 @@ class Media {
     // A movie's byline is its studio; a show's is beside its name.
     if (isMovie)
       if (byline case final v?) ('Studio', v),
-    // The first is beside the name.
-    if (ratings.length > 1)
+    // Those beside the name are not repeated.
+    if (ratings.length > headlineRatings.length)
       (
         'Ratings',
-        [for (final r in ratings) '${r.source} ${r.value}'].join(' • '),
+        [
+          for (final r in ratings)
+            if (!headlineRatings.contains(r)) '${r.source} ${r.value}',
+        ].join(' • '),
       ),
     if (_date('inCinemas') case final v?) ('In cinemas', v),
     if (_date('digitalRelease') case final v?) ('Digital', v),

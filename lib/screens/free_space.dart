@@ -221,7 +221,7 @@ class _FreeSpaceScreenState extends State<FreeSpaceScreen> {
   }
 
   Widget _screen(bool jellyfin, String user) {
-    return Scaffold(
+    return LitScaffold(
       appBar: const GlassBar('Free up space'),
       body: ListenableBuilder(
         listenable: _changes,

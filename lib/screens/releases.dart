@@ -65,7 +65,7 @@ class _ReleasesScreenState extends State<ReleasesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassBar(
         'Choose a release',

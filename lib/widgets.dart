@@ -231,17 +231,20 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final showLabel = icon == null || selected;
     final radius = BorderRadius.circular(22);
-    final ink = selected ? Theme.of(context).colorScheme.onPrimary : null;
     return Semantics(
       button: true,
       selected: selected,
       label: showLabel ? null : label,
       child: Material(
-        color: selected ? context.accent : Colors.transparent,
+        color: selected
+            ? context.accent.withValues(alpha: 0.16)
+            : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: selected ? context.accent : context.outline,
+            color: selected
+                ? context.accent.withValues(alpha: 0.7)
+                : context.outline,
             width: 1.5,
           ),
         ),
@@ -261,13 +264,13 @@ class Pill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) Icon(icon, size: 20, color: ink),
+                if (icon != null) Icon(icon, size: 20),
                 if (icon != null && showLabel) const SizedBox(width: 8),
                 if (showLabel)
                   Flexible(
                     child: Text(
                       label,
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
               ],
@@ -393,7 +396,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// The tabs, each with its name, in glass floating over the page.
+/// The tabs, in glass floating over the page. Only the one chosen is named.
 class NavBar extends StatelessWidget {
   const NavBar({super.key, required this.index, required this.onSelect});
 
@@ -408,6 +411,9 @@ class NavBar extends StatelessWidget {
     ('Search', Icons.search, Icons.search),
   ];
 
+  static const _move = Duration(milliseconds: 380);
+  static const _curve = Curves.easeInOutCubicEmphasized;
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -419,33 +425,49 @@ class NavBar extends StatelessWidget {
         // The bar has no room to grow as far as a page does.
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
-          child: Stack(
-            children: [
-              // Slides from the tab left to the one chosen.
-              Positioned.fill(
-                child: AnimatedAlign(
-                  duration: const Duration(milliseconds: 380),
-                  curve: Curves.easeInOutCubicEmphasized,
-                  alignment: Alignment(2 * index / (tabs.length - 1) - 1, 0),
-                  child: FractionallySizedBox(
-                    widthFactor: 1 / tabs.length,
-                    heightFactor: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(28),
+          child: SizedBox(
+            height: 52,
+            child: Stack(
+              children: [
+                // Slides from the tab left to the one chosen, which with its
+                // name is as wide as two others.
+                Positioned.fill(
+                  child: AnimatedAlign(
+                    duration: _move,
+                    curve: _curve,
+                    alignment: Alignment(2 * index / (tabs.length - 1) - 1, 0),
+                    child: FractionallySizedBox(
+                      widthFactor: 2 / (tabs.length + 1),
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(28),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  for (final (i, tab) in tabs.indexed)
-                    Expanded(child: _tab(context, i, tab)),
-                ],
-              ),
-            ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, tab) in tabs.indexed)
+                      // Shares of the bar, so a change of size is followed at
+                      // once.
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(end: i == index ? 2 : 1),
+                        duration: _move,
+                        curve: _curve,
+                        child: _tab(context, i, tab),
+                        builder: (_, share, child) => Expanded(
+                          flex: (share * 1000).round(),
+                          child: child!,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -456,37 +478,51 @@ class NavBar extends StatelessWidget {
     final (label, icon, filled) = tab;
     final selected = i == index;
     // Brighter than [muted]: a light poster may be behind the glass.
-    final color = selected ? Colors.white : Colors.white70;
+    final color = selected ? context.accentText : Colors.white70;
     return Semantics(
       button: true,
       selected: selected,
-      child: InkWell(
-        onTap: () => onSelect(i),
-        borderRadius: BorderRadius.circular(28),
-        // The sliding highlight answers the tap.
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      // Holding an icon says what it is, and so does a screen reader.
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: () => onSelect(i),
+          borderRadius: BorderRadius.circular(28),
+          // The sliding highlight answers the tap.
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Colors.transparent,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedScale(
-                scale: selected ? 1.15 : 1,
-                duration: const Duration(milliseconds: 380),
+                scale: selected ? 1.1 : 1,
+                duration: _move,
                 curve: Curves.easeOutBack,
                 child: Icon(selected ? filled : icon, color: color),
               ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+              if (selected)
+                Flexible(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: _move,
+                    builder: (_, shown, child) =>
+                        Opacity(opacity: shown, child: child),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 7),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.fade,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -582,7 +618,7 @@ class ToolTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Icon(icon, size: 22, color: alert ? wanted : context.accentText),
+              Icon(icon, size: 22, color: alert ? wanted : Colors.white70),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

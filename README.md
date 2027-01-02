@@ -46,8 +46,9 @@ downloaded once.
 Trending and Discover leave out what you have watched, even after it is
 deleted, as long as Trakrr saw it as watched first.
 
-The app is near black and white, so the artwork is the only colour: a title
-page takes its colours from the poster and the top of Home from the banner.
+The app is near black, with fuchsia only on what is chosen, switched on or to be
+done next. Artwork brings the rest of the colour: a title page takes its colours
+from the poster and the top of Home from the banner.
 Pages come into place part by part, unless the phone is set to remove
 animations.
 

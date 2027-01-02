@@ -58,6 +58,67 @@ class Glass extends StatelessWidget {
   }
 }
 
+/// A page with no artwork to take a colour from: a little of the app's own falls
+/// on its header.
+class LitScaffold extends StatelessWidget {
+  const LitScaffold({
+    super.key,
+    this.appBar,
+    required this.body,
+    this.bottomNavigationBar,
+    this.extendBodyBehindAppBar = false,
+  });
+
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final Widget? bottomNavigationBar;
+  final bool extendBodyBehindAppBar;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.background,
+    child: Glow(
+      strength: 0.13,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: extendBodyBehindAppBar,
+        appBar: appBar,
+        body: body,
+        bottomNavigationBar: bottomNavigationBar,
+      ),
+    ),
+  );
+}
+
+/// A soft light of the app's colour, from [from].
+class Glow extends StatelessWidget {
+  const Glow({
+    super.key,
+    required this.child,
+    this.from = const Alignment(0.7, -1.15),
+    required this.strength,
+  });
+
+  final Widget child;
+  final AlignmentGeometry from;
+  final double strength;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: RadialGradient(
+        center: from,
+        radius: 1.3,
+        colors: [
+          context.accent.withValues(alpha: strength),
+          context.accent.withValues(alpha: 0),
+        ],
+      ),
+    ),
+    child: child,
+  );
+}
+
 /// The header of every page: its name and what can be done from it. A page
 /// under it sets `extendBodyBehindAppBar` and pads itself with [pagePadding].
 class GlassBar extends StatelessWidget implements PreferredSizeWidget {

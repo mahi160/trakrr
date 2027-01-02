@@ -93,7 +93,7 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassBar(
         'Activity',

@@ -103,7 +103,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       ),
     ];
-    return Scaffold(
+    return LitScaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassBar('Library', actions: widget.actions),
       body: Synced(
