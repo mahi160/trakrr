@@ -3,7 +3,7 @@ description: A small Android app for your own Sonarr, Radarr and Jellyfin.
 publish_to: 'none'
 
 # x.y.z+build. Both must go up for every release; see release.sh.
-version: 0.7.0+14
+version: 0.8.0+15
 
 environment:
   sdk: ^3.14.4
