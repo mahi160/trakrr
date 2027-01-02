@@ -6,10 +6,16 @@ import '../extras.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// The poster, blurred and faded into the page.
+/// The poster blurred past recognition: only its colours, fading into the page.
 class Backdrop extends StatelessWidget {
-  const Backdrop({super.key, required this.url, this.under});
+  const Backdrop({
+    super.key,
+    required this.url,
+    required this.height,
+    this.under,
+  });
 
+  final double height;
   final String url;
   final ImageProvider? under;
 
@@ -18,21 +24,32 @@ class Backdrop extends StatelessWidget {
     // Its own layer, so scrolling does not blur it again.
     return RepaintBoundary(
       child: SizedBox(
-        height: 440,
+        height: height,
         width: double.infinity,
         child: ExcludeSemantics(
           child: Stack(
             fit: StackFit.expand,
             children: [
-              ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
-                  child: Artwork(
-                    url: url,
-                    under: under,
-                    title: '',
-                    width: 60,
-                    radius: 0,
+              // Ends short of the fade, so no line of it shows along the edge.
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(
+                      sigmaX: 50,
+                      sigmaY: 50,
+                      tileMode: TileMode.mirror,
+                    ),
+                    child: Opacity(
+                      opacity: 0.75,
+                      child: Artwork(
+                        url: url,
+                        under: under,
+                        title: '',
+                        width: 60,
+                        radius: 0,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -41,8 +58,9 @@ class Backdrop extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
+                    stops: const [0.35, 1],
                     colors: [
-                      context.background.withValues(alpha: 0.4),
+                      context.background.withValues(alpha: 0),
                       context.background,
                     ],
                   ),
@@ -52,44 +70,6 @@ class Backdrop extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class RatingBadge extends StatelessWidget {
-  const RatingBadge(this.rating, {super.key});
-
-  final ({String source, String value}) rating;
-
-  @override
-  Widget build(BuildContext context) {
-    final (color, ink) = switch (rating.source) {
-      'IMDb' => (const Color(0xFFF5C518), Colors.black),
-      'TMDB' => (const Color(0xFF01B4E4), Colors.black),
-      'Rotten' => (const Color(0xFFFA320A), Colors.white),
-      _ => (context.accent, Colors.white),
-    };
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            rating.source,
-            style: TextStyle(
-              color: ink,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(rating.value, style: const TextStyle(fontWeight: FontWeight.w700)),
-      ],
     );
   }
 }
@@ -124,7 +104,7 @@ class CastRail extends StatelessWidget {
       height: 82 + (text.scale(12) + text.scale(11)) * 1.7,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: gutter),
         itemCount: cast.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, i) {
@@ -182,7 +162,7 @@ class ProviderRail extends StatelessWidget {
       height: 62 + MediaQuery.textScalerOf(context).scale(11) * 2,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: gutter),
         itemCount: providers.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, i) {

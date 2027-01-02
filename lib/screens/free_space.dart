@@ -229,7 +229,7 @@ class _FreeSpaceScreenState extends State<FreeSpaceScreen> {
           children: [
             if (jellyfin)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Wrap(
@@ -272,7 +272,12 @@ class _FreeSpaceScreenState extends State<FreeSpaceScreen> {
                         children: [
                           Errors(errors),
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                            padding: const EdgeInsets.fromLTRB(
+                              gutter,
+                              4,
+                              gutter,
+                              8,
+                            ),
                             child: Text(
                               titles.isEmpty
                                   ? 'Nothing to delete here.'
@@ -312,7 +317,7 @@ class _FreeSpaceScreenState extends State<FreeSpaceScreen> {
           final size = titles.fold(0, (sum, m) => sum + m.sizeOnDisk);
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 8),
               child: FilledButton(
                 onPressed: titles.isEmpty || _changes.busy
                     ? null

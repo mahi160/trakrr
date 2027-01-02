@@ -132,7 +132,7 @@ class _WhyCardState extends State<WhyCard> {
     if (found == null) return const SizedBox.shrink();
     final episode = found.episode;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      margin: const EdgeInsets.fromLTRB(gutter, 12, gutter, 0),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: context.surface,

@@ -53,6 +53,9 @@ class Media {
       'overview': item['overview'],
       if (item['poster_path'] != null)
         'remotePoster': 'https://image.tmdb.org/t/p/w342${item['poster_path']}',
+      if (item['backdrop_path'] != null)
+        'remoteFanart':
+            'https://image.tmdb.org/t/p/w1280${item['backdrop_path']}',
     },
     isMovie: isMovie,
     partial: true,
@@ -121,7 +124,10 @@ class Media {
   }
 
   String? get poster => _image('poster') ?? _text('remotePoster');
-  String? get fanart => _image('fanart') ?? poster;
+
+  /// The wide picture; null when there is none.
+  String? get wide => _image('fanart') ?? _text('remoteFanart');
+  String? get fanart => wide ?? poster;
 
   String? get runtime {
     final minutes = raw['runtime'] as int? ?? 0;
@@ -140,13 +146,21 @@ class Media {
   /// The line under a poster.
   String get meta => [?year, ?(isMovie ? runtime : _episodes)].join(' • ');
 
-  /// The line under the title on the details page.
-  String get facts => [
-    ?year,
-    ?runtime,
-    ?_text('certification'),
-    ...(raw['genres'] as List? ?? const []).take(2),
-  ].join(' • ');
+  /// The line under the name on the title page, such as "Movie, 2024, 2h 46m".
+  String get kind => [
+    if (isMovie) ...[
+      'Movie',
+      ?year,
+      ?runtime,
+    ] else ...[
+      year == null ? 'Series' : 'Series from $year',
+      ?byline,
+    ],
+    // Being released is the usual thing, and goes without saying.
+    if (releaseStatus case final status?
+        when status != 'Released' && status != 'Continuing')
+      status.toLowerCase(),
+  ].join(', ');
 
   String? get releaseStatus => switch (raw['status']) {
     'released' => 'Released',
@@ -235,9 +249,18 @@ class Media {
   /// Rows for the "About" table. [when] words an instant in local time.
   List<(String, String)> about() => [
     if (raw['originalLanguage']?['name'] case final String v) ('Language', v),
-    // The line under the title already has the first two.
-    if ((raw['genres'] as List? ?? const []).length > 2)
+    if ((raw['genres'] as List? ?? const []).isNotEmpty)
       ('Genres', (raw['genres'] as List).join(', ')),
+    if (_text('certification') case final v?) ('Certificate', v),
+    // A movie's byline is its studio; a show's is beside its name.
+    if (isMovie)
+      if (byline case final v?) ('Studio', v),
+    // The first is beside the name.
+    if (ratings.length > 1)
+      (
+        'Ratings',
+        [for (final r in ratings) '${r.source} ${r.value}'].join(' • '),
+      ),
     if (_date('inCinemas') case final v?) ('In cinemas', v),
     if (_date('digitalRelease') case final v?) ('Digital', v),
     if (_date('physicalRelease') case final v?) ('Disc', v),
@@ -270,6 +293,25 @@ class Media {
       if (next == null || day.isBefore(next.day)) next = (day: day, kind: kind);
     }
     return next;
+  }
+
+  /// The day a past release of [key] was; null if it is yet to come.
+  DateTime? _released(String key, DateTime today) {
+    final text = _text(key) ?? '';
+    if (text.length < 10) return null;
+    final day = DateTime.tryParse(text.substring(0, 10));
+    return day != null && day.isBefore(today) ? day : null;
+  }
+
+  /// Since when a movie could be had at home, else been in cinemas.
+  ({DateTime day, String kind})? lastRelease(DateTime today) {
+    final home = [
+      ?_released('digitalRelease', today),
+      ?_released('physicalRelease', today),
+    ]..sort();
+    if (home.isNotEmpty) return (day: home.first, kind: 'Out at home since');
+    final cinemas = _released('inCinemas', today);
+    return cinemas == null ? null : (day: cinemas, kind: 'In cinemas since');
   }
 
   bool get downloaded {

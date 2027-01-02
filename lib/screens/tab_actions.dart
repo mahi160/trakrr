@@ -30,7 +30,7 @@ List<Widget> tabActions({
         icon: Badge(
           isLabelVisible: count > 0,
           backgroundColor: problems > 0 ? wanted : context.accent,
-          textColor: problems > 0 ? Colors.black : Colors.white,
+          textColor: Colors.black,
           label: Text(
             '$count',
             semanticsLabel: problems > 0

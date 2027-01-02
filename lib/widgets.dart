@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
-import 'media.dart';
 import 'posters.dart';
 import 'theme.dart';
 import 'updater.dart';
@@ -15,9 +14,9 @@ export 'states.dart';
 String whenLabel(BuildContext context, DateTime at, DateTime now) =>
     '${dayLabel(dayOf(at), now)}, ${TimeOfDay.fromDateTime(at).format(context)}';
 
-/// A wide still with a label on it and two lines below.
-class WideCard extends StatelessWidget {
-  const WideCard({
+/// A poster to go on with: how far it is, its name and which part.
+class ResumeCard extends StatelessWidget {
+  const ResumeCard({
     super.key,
     required this.image,
     required this.title,
@@ -26,26 +25,24 @@ class WideCard extends StatelessWidget {
     this.chip,
     this.chipIcon,
     this.progress,
-    this.status,
   });
 
   final String? image;
   final String title;
   final String detail;
   final VoidCallback onTap;
+
+  /// Who is watching, on the poster.
   final String? chip;
   final IconData? chipIcon;
   final double? progress;
 
-  /// Said in a second label next to [chip].
-  final Status? status;
+  static const width = 122.0;
 
-  static const width = 230.0;
-
-  /// The still plus two lines, which grow with the system font.
+  /// The poster and two lines, which grow with the system font.
   static double heightFor(BuildContext context) {
     final text = MediaQuery.textScalerOf(context);
-    return 138 + (text.scale(13) + text.scale(12)) * 1.85;
+    return width * 1.5 + 14 + (text.scale(13) + text.scale(12)) * 1.55;
   }
 
   @override
@@ -58,7 +55,7 @@ class WideCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 130,
+              height: width * 1.5,
               width: width,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
@@ -69,29 +66,25 @@ class WideCard extends StatelessWidget {
                       url: image,
                       title: title,
                       decorative: true,
+                      named: false,
                       width: width,
-                      size: 'w780',
                       radius: 0,
                     ),
                     if (chip != null)
                       Positioned(
-                        left: 8,
-                        right: 8,
+                        left: 6,
+                        right: 6,
                         bottom: 10,
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _Chip(chip!, chipIcon),
-                            if (status != null) _Chip.status(status!),
-                          ],
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: _Chip(chip!, chipIcon),
                         ),
                       ),
                     if (progress != null)
                       Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
+                        left: 8,
+                        right: 8,
+                        bottom: chip == null ? 8 : 2,
                         child: LinearProgressIndicator(
                           value: progress,
                           minHeight: 4,
@@ -123,43 +116,33 @@ class WideCard extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip(this.text, this.icon) : status = null;
-  const _Chip.status(this.status) : text = '', icon = null;
+  const _Chip(this.text, this.icon);
 
   final String text;
   final IconData? icon;
-  final Status? status;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: status != null
-          ? StatusLabel(status!, size: 12)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 14),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 14), const SizedBox(width: 4)],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -248,6 +231,7 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final showLabel = icon == null || selected;
     final radius = BorderRadius.circular(22);
+    final ink = selected ? Theme.of(context).colorScheme.onPrimary : null;
     return Semantics(
       button: true,
       selected: selected,
@@ -277,13 +261,13 @@ class Pill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) Icon(icon, size: 20),
+                if (icon != null) Icon(icon, size: 20, color: ink),
                 if (icon != null && showLabel) const SizedBox(width: 8),
                 if (showLabel)
                   Flexible(
                     child: Text(
                       label,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w700),
                     ),
                   ),
               ],
@@ -316,7 +300,7 @@ class KindBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 8),
       child: Row(
         children: [
           Expanded(
@@ -346,8 +330,22 @@ class KindBar extends StatelessWidget {
   }
 }
 
+/// The parts of a page, each coming into place after the one above it.
+List<Widget> staggered(List<Widget> parts) => [
+  for (final (i, part) in parts.indexed) Enter(order: i, child: part),
+];
+
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.subtitle, this.onTap});
+  const SectionHeader(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.onTap,
+    this.tight = false,
+  });
+
+  /// Less room round it, directly under the page's header.
+  final bool tight;
 
   final String title;
   final String? subtitle;
@@ -358,7 +356,9 @@ class SectionHeader extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+        padding: tight
+            ? const EdgeInsets.fromLTRB(gutter, 2, gutter, 8)
+            : const EdgeInsets.fromLTRB(gutter, 20, gutter, 12),
         child: Row(
           children: [
             Flexible(
@@ -367,9 +367,11 @@ class SectionHeader extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
+                    style: TextStyle(
+                      fontFamily: display,
+                      fontSize: tight ? 22 : 26,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   if (subtitle != null)
@@ -430,7 +432,7 @@ class NavBar extends StatelessWidget {
                     heightFactor: 1,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: context.accent,
+                        color: Colors.white.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(28),
                       ),
                     ),
@@ -624,7 +626,7 @@ class ToolRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,

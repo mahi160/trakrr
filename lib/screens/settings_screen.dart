@@ -10,6 +10,7 @@ import '../settings.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../updater.dart';
+import '../widgets.dart' show staggered;
 import 'connect.dart';
 import 'onboarding.dart';
 import '../device.dart';
@@ -28,7 +29,6 @@ class SettingsScreen extends StatefulWidget {
     required this.device,
     required this.now,
     required this.hidden,
-    required this.accent,
     required this.onSaved,
     required this.onBack,
     required this.section,
@@ -42,7 +42,6 @@ class SettingsScreen extends StatefulWidget {
   final Device device;
   final DateTime Function() now;
   final Hidden hidden;
-  final AccentChoice accent;
 
   /// Called once [Settings] are stored; [home] leaves this tab.
   final void Function(Settings settings, {bool home}) onSaved;
@@ -357,7 +356,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  List<Widget> _list() => [
+  List<Widget> _list() => staggered([
     _Group('Servers', [
       _server('sonarr', Icons.live_tv_rounded),
       _server('radarr', Icons.movie_filter_rounded),
@@ -375,7 +374,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     ]),
     _Group('App', [
-      _Colours(widget.accent),
       if (_saved('sonarr', 'Key') || _saved('radarr', 'Key'))
         _Row(
           icon: Icons.notifications_none_rounded,
@@ -405,7 +403,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onTap: _setUpAgain,
       ),
     ]),
-  ];
+  ]);
 
   List<Widget> _details(String section) {
     final signedIn = _fields['jellyfinToken']!.text.isNotEmpty;
@@ -660,54 +658,5 @@ class _ReachableState extends State<_Reachable> {
         style: TextStyle(color: answer.hasError ? wanted : good),
       );
     },
-  );
-}
-
-/// A swatch for each colour the app can take.
-class _Colours extends StatelessWidget {
-  const _Colours(this.choice);
-
-  final AccentChoice choice;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: choice,
-    builder: (context, chosen, _) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Colour: ${chosen.label}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final accent in Accent.values)
-                Semantics(
-                  selected: accent == chosen,
-                  child: IconButton(
-                    tooltip: accent.label,
-                    onPressed: () => choice.choose(accent),
-                    style: IconButton.styleFrom(
-                      backgroundColor: accent.color,
-                      foregroundColor: Colors.white,
-                      fixedSize: const Size.square(40),
-                      side: accent == chosen
-                          ? const BorderSide(color: Colors.white, width: 2.5)
-                          : null,
-                    ),
-                    icon: accent == chosen
-                        ? const Icon(Icons.check, size: 20)
-                        : const SizedBox.square(dimension: 20),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    ),
   );
 }

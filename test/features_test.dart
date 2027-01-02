@@ -40,6 +40,8 @@ void main() {
   );
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
+    // What is far down the page is not built yet.
+    if (finder.evaluate().isEmpty) await reveal(tester, finder);
     await centre(tester, finder.first);
     await tester.pumpAndSettle();
     await tester.tap(finder.first);
@@ -183,7 +185,8 @@ void main() {
     ];
     await start(tester);
     await tapText(tester, 'Owned Film');
-    await tap(tester, find.byTooltip('Choose a release'));
+    await tap(tester, find.byTooltip('More actions'));
+    await tap(tester, find.text('Choose a release'));
 
     expect(find.text('2.0 GB • 12 seeders'), findsOneWidget);
     expect(find.text('CAM is not wanted in profile'), findsOneWidget);
@@ -497,7 +500,7 @@ void main() {
     expect(find.textContaining('out of reach'), findsWidgets);
     await tapText(tester, 'Far Film');
     expect(find.text('Seen from far away.'), findsOneWidget);
-    await tapText(tester, 'Add');
+    await tapText(tester, 'Add to library');
     await tapText(tester, 'Add when connected');
   }
 
@@ -590,7 +593,7 @@ void main() {
     await comeHome(tester);
 
     expect(posts(), isEmpty);
-    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Add to library'), findsOneWidget);
   });
 
   Map<String, Object?> saved({String title = 'Far Film', String? error}) => {

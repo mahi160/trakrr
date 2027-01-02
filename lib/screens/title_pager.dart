@@ -6,7 +6,8 @@ import '../media.dart';
 import '../motion.dart';
 import '../widgets.dart';
 import 'details.dart';
-import 'details_widgets.dart';
+import '../poster_theme.dart';
+import 'title_hero.dart';
 
 /// Title pages side by side: a swipe goes to the next one of the row that was
 /// tapped. A swipe along a row inside a page scrolls that row instead.
@@ -133,57 +134,25 @@ class _Waiting extends StatelessWidget {
   final Widget action;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    extendBodyBehindAppBar: true,
-    appBar: GlassBar(item.title, frost: 0),
-    body: Builder(
-      builder: (context) => Stack(
-        children: [
-          if (item.poster case final url?) Backdrop(url: url),
-          ListView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              MediaQuery.paddingOf(context).top + 4,
-              16,
-              24,
-            ),
-            children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 120,
-                    height: 180,
-                    child: Artwork(
-                      url: item.poster,
-                      title: item.title,
-                      decorative: true,
-                      width: 120,
-                      size: 'w780',
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+  Widget build(BuildContext context) => PosterTheme(
+    url: item.poster,
+    child: Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: GlassBar(item.title, frost: 0),
+      body: Builder(
+        builder: (context) => ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            TitleHero(media: item, url: item.poster),
+            if (failed case final why?)
+              Message(why, action: action)
+            else
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
               ),
-              if (failed case final why?)
-                Message(why, action: action)
-              else
-                const Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

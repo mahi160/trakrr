@@ -43,7 +43,7 @@ class CalendarScreen extends StatelessWidget {
               builder: (context) => ListView.builder(
                 padding:
                     pagePadding(context) +
-                    const EdgeInsets.symmetric(horizontal: 16),
+                    const EdgeInsets.symmetric(horizontal: gutter),
                 itemCount: releases.length,
                 itemBuilder: (context, i) {
                   final item = releases[i];

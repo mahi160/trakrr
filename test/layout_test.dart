@@ -56,6 +56,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
+    // What is far down the page is not built yet.
+    if (finder.evaluate().isEmpty) await reveal(tester, finder);
     await centre(tester, finder.first);
     await tester.pumpAndSettle();
     await tester.tap(finder.first);
@@ -307,7 +309,8 @@ void main() {
     await start(tester);
     await open(tester, 'Library');
     await tap(tester, find.byType(PosterCard));
-    expect(find.widgetWithText(SectionHeader, 'Downloading'), findsOneWidget);
+    // One healthy download is all in the main button.
+    expect(find.text('Downloading • 75%'), findsOneWidget);
 
     servers.broken.add('/queue/details');
     for (var i = 0; i < 2; i++) {
@@ -320,7 +323,7 @@ void main() {
     servers.broken.clear();
     await wait(tester, 5);
     expect(find.textContaining('not updating'), findsNothing);
-    expect(find.widgetWithText(SectionHeader, 'Downloading'), findsOneWidget);
+    expect(find.text('Downloading • 75%'), findsOneWidget);
   });
 
   testWidgets('what was playing stays, marked as old', (tester) async {
@@ -377,7 +380,8 @@ void main() {
     await start(tester);
     await open(tester, 'Library');
     await tap(tester, find.byType(PosterCard));
-    await tap(tester, find.byTooltip('Choose a release'));
+    await tap(tester, find.byTooltip('More actions'));
+    await tap(tester, find.text('Choose a release'));
     final stall = servers.stalls['POST release'] = Completer<void>();
     await tap(tester, find.text('Release A'));
     await tester.tap(find.widgetWithText(FilledButton, 'Download'));
@@ -436,6 +440,7 @@ void main() {
     await start(tester);
     await open(tester, 'Library');
     await tap(tester, find.bySemanticsLabel(RegExp('My Show')));
+    await reveal(tester, find.text('Season 1'));
     await tap(tester, find.text('Season 1'));
     final row = find.widgetWithText(ListTile, '1. First One');
     expect(tester.widget<ListTile>(row).onTap, isNull);

@@ -334,7 +334,7 @@ void main() {
     await services.changed(movies: true);
     await tester.pumpAndSettle();
     expect(find.byTooltip('More actions'), findsNothing);
-    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Add to library'), findsOneWidget);
   });
 
   test('an accepted add shows though the list cannot be read (C10)', () async {
@@ -376,9 +376,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(PosterCard).hitTestable().first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.text('Add to library'));
     await tester.pumpAndSettle();
-    final send = find.textContaining('Add to ');
+    final send = find.textContaining(RegExp('Add to (Sonarr|Radarr)'));
     await centre(tester, send);
     await tester.pumpAndSettle();
     await tester.tap(send);
@@ -587,6 +587,7 @@ void main() {
     );
     // Nothing to act on, and nothing moving: no badge.
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    await reveal(tester, find.text('In queue'));
     expect(find.text('In queue'), findsOneWidget);
   });
 

@@ -70,6 +70,8 @@ void main() {
   );
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
+    // What is far down the page is not built yet.
+    if (finder.evaluate().isEmpty) await reveal(tester, finder);
     await centre(tester, finder.first);
     await tester.pumpAndSettle();
     await tester.tap(finder.first);
@@ -112,7 +114,7 @@ void main() {
     servers.down.clear();
     network!.success(null);
     await tester.pumpAndSettle();
-    await tap(tester, find.widgetWithText(FilledButton, 'Add'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Add to library'));
     await tap(tester, find.text('Add to Radarr'));
 
     final body = jsonDecode(servers.post.body) as Map;
@@ -158,6 +160,7 @@ void main() {
       value: jsonEncode({'version': 1, 'values': arr}),
     );
     await tap(tester, find.text('Try again'));
+    await reveal(tester, find.text('Owned Film'));
     expect(find.text('Owned Film'), findsOneWidget);
   });
 

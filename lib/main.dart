@@ -82,17 +82,8 @@ class _TrakrrAppState extends State<TrakrrApp> {
   final _opening = ValueNotifier(false);
   final _hold = ValueNotifier<void Function(Media)?>(null);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
-  final _accent = AccentChoice();
-
-  @override
-  void initState() {
-    super.initState();
-    _accent.load();
-  }
-
   @override
   void dispose() {
-    _accent.dispose();
     _marks.dispose();
     _opening.dispose();
     _hold.dispose();
@@ -108,50 +99,46 @@ class _TrakrrAppState extends State<TrakrrApp> {
         notifier: _marks,
         child: PosterHold(
           handler: _hold,
-          child: ValueListenableBuilder(
-            valueListenable: _accent,
-            builder: (context, accent, _) => MaterialApp(
-              title: 'Trakrr',
-              theme: buildTheme(accent),
-              scaffoldMessengerKey: _messenger,
-              builder: (context, child) => AnnotatedRegion(
-                value: SystemUiOverlayStyle.light.copyWith(
-                  statusBarColor: Colors.transparent,
-                  systemNavigationBarColor: Colors.transparent,
-                  systemNavigationBarIconBrightness: Brightness.light,
-                  systemNavigationBarContrastEnforced: false,
-                ),
-                child: Stack(
-                  children: [
-                    child!,
-                    // Looking a title up can take a while, from any page.
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: MediaQuery.paddingOf(context).top,
-                      child: ValueListenableBuilder(
-                        valueListenable: _opening,
-                        builder: (context, opening, _) => opening
-                            ? const LinearProgressIndicator()
-                            : const SizedBox.shrink(),
-                      ),
+          child: MaterialApp(
+            title: 'Trakrr',
+            theme: buildTheme(),
+            scaffoldMessengerKey: _messenger,
+            builder: (context, child) => AnnotatedRegion(
+              value: SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarIconBrightness: Brightness.light,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              child: Stack(
+                children: [
+                  child!,
+                  // Looking a title up can take a while, from any page.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: MediaQuery.paddingOf(context).top,
+                    child: ValueListenableBuilder(
+                      valueListenable: _opening,
+                      builder: (context, opening, _) => opening
+                          ? const LinearProgressIndicator()
+                          : const SizedBox.shrink(),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              home: Shell(
-                client: widget.client,
-                store: widget.store,
-                queueStore: widget.queueStore,
-                device: widget.device,
-                version: widget.version,
-                now: widget.now,
-                marks: _marks,
-                opening: _opening,
-                hold: _hold,
-                messenger: _messenger,
-                accent: _accent,
-              ),
+            ),
+            home: Shell(
+              client: widget.client,
+              store: widget.store,
+              queueStore: widget.queueStore,
+              device: widget.device,
+              version: widget.version,
+              now: widget.now,
+              marks: _marks,
+              opening: _opening,
+              hold: _hold,
+              messenger: _messenger,
             ),
           ),
         ),
@@ -168,6 +155,9 @@ const _discover = 1, _library = 2, _settingsTab = 3, _search = 4;
 /// The tabs of the navigation bar, in its order.
 const _barTabs = [0, _discover, _library, _search];
 
+/// Left to right; Settings comes in from beyond the bar.
+const _tabOrder = [..._barTabs, _settingsTab];
+
 class Shell extends StatefulWidget {
   const Shell({
     super.key,
@@ -181,7 +171,6 @@ class Shell extends StatefulWidget {
     required this.opening,
     required this.hold,
     required this.messenger,
-    required this.accent,
   });
 
   final http.Client client;
@@ -194,7 +183,6 @@ class Shell extends StatefulWidget {
   final ValueNotifier<bool> opening;
   final ValueNotifier<void Function(Media)?> hold;
   final GlobalKey<ScaffoldMessengerState> messenger;
-  final AccentChoice accent;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -276,7 +264,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       }
     });
     _hidden.load();
-    widget.accent.addListener(_recolour);
     widget.hold.value = _quickAdd;
     widget.device.onShared((text) {
       _shared = text;
@@ -352,7 +339,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _networkChanges?.cancel();
     _sender?.cancel();
     _sources?.removeListener(_publish);
-    widget.accent.removeListener(_recolour);
     _queue.dispose();
     _query.dispose();
     _searchFocus.dispose();
@@ -399,11 +385,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _publishUpcoming(services);
   }
 
-  /// The widget wears the chosen colour too.
-  void _recolour() {
-    if (_services case final services?) _publishUpcoming(services);
-  }
-
   void _publishUpcoming(Services services) {
     final calendars = services.calendars;
     // Not while one is still on its way; one that failed leaves a partial list.
@@ -413,7 +394,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (!ready && !_foreign) return;
     final released = [
       dayOf(widget.now()),
-      widget.accent.value,
       for (final c in calendars) ...[c.data, c.error != null],
     ];
     if (listEquals(released, _released)) return;
@@ -426,7 +406,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     ]..sort();
     final json = jsonEncode({
       'synced': synced.firstOrNull?.toIso8601String(),
-      'colour': widget.accent.value.text.toARGB32(),
       'partial': calendars.any((c) => c.data == null || c.error != null),
       'releases': [
         for (final r in services.releases)
@@ -849,7 +828,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         device: widget.device,
         now: widget.now,
         hidden: _hidden,
-        accent: widget.accent,
         onSaved: _saved,
         onBack: () => _select(0),
       );
@@ -939,10 +917,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       child: Scaffold(
         // Pages run under the glass of the bar.
         extendBody: true,
-        body: IndexedStack(
-          index: _tab,
+        body: TabStack(
+          index: _tabOrder.indexOf(_tab),
           children: [
-            for (var i = 0; i <= _search; i++)
+            for (final i in _tabOrder)
               _visited.contains(i)
                   ? _page(i, services)
                   : const SizedBox.shrink(),

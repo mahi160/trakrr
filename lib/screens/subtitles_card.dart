@@ -230,7 +230,7 @@ class _SubtitlesCardState extends State<SubtitlesCard> {
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      margin: const EdgeInsets.fromLTRB(gutter, 12, gutter, 0),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: context.surface,

@@ -17,6 +17,8 @@ import 'why_card.dart';
 import 'seasons.dart';
 import '../glass.dart';
 import '../motion.dart';
+import '../poster_theme.dart';
+import 'title_hero.dart';
 
 /// Everything about one title, and what can be done with it.
 class DetailsScreen extends StatefulWidget {
@@ -45,6 +47,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
   List<Person> _radarrCast = const [];
   bool _expanded = false;
   final _changes = Changes();
+
+  /// Under the page's own theme, for sheets and dialogs to take it.
+  late BuildContext _themed = context;
 
   /// How far the header has frosted over, 0 to 1.
   final _scrolled = ValueNotifier(0.0);
@@ -167,7 +172,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
       openLink(context, Uri.https('www.imdb.com', '/title/${media.imdbId}/'));
 
   void _add() => showModalBottomSheet<void>(
-    context: context,
+    context: _themed,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
@@ -179,7 +184,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
     final title = media;
     var files = false;
     final confirmed = await showDialog<bool>(
-      context: context,
+      context: _themed,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
           backgroundColor: context.surface,
@@ -236,7 +241,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
     );
     if (!loaded || !mounted) return;
     final chosen = await showModalBottomSheet<int>(
-      context: context,
+      context: _themed,
       useSafeArea: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -286,15 +291,29 @@ class _DetailsScreenState extends State<DetailsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PosterTheme(
+    url: _poster,
+    under: widget.flight?.image,
+    child: Builder(
+      builder: (themed) {
+        _themed = themed;
+        return _scaffold(themed);
+      },
+    ),
+  );
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(GlassBar.height),
         child: ListenableBuilder(
-          listenable: Listenable.merge([_scrolled, _library]),
-          builder: (context, _) =>
-              GlassBar(media.title, frost: _scrolled.value),
+          listenable: Listenable.merge([_scrolled, _library, _changes]),
+          builder: (context, _) => GlassBar(
+            media.title,
+            frost: _scrolled.value,
+            actions: [?_menu(_scrolled.value)],
+          ),
         ),
       ),
       body: ListenableBuilder(
@@ -307,13 +326,15 @@ class _DetailsScreenState extends State<DetailsScreen> {
         ]),
         builder: (context, _) => Stack(
           children: [
-            if (_poster case final url?)
-              Backdrop(url: url, under: widget.flight?.image),
             NotificationListener<ScrollUpdateNotification>(
               onNotification: (scroll) {
                 // Only the page: the rails in it scroll sideways.
                 if (scroll.metrics.axis == Axis.vertical) {
-                  _scrolled.value = (scroll.metrics.pixels / 160).clamp(0, 1);
+                  // Once the name is on its way out, the bar takes it over.
+                  _scrolled.value = ((scroll.metrics.pixels - 240) / 100).clamp(
+                    0,
+                    1,
+                  );
                 }
                 return false;
               },
@@ -335,62 +356,23 @@ class _DetailsScreenState extends State<DetailsScreen> {
   Widget _page(BuildContext context) {
     final media = this.media;
     final extras = _extras;
-    const posterWidth = 120.0;
     final cast = extras != null && extras.cast.isNotEmpty
         ? extras.cast
         : _radarrCast;
-    const side = EdgeInsets.symmetric(horizontal: 16);
+    const side = EdgeInsets.symmetric(horizontal: gutter);
     final padding = MediaQuery.paddingOf(context);
     // Each part stays alive while scrolled away, keeping open seasons and the
     // watch on downloads. Only the episodes are built as they come into view.
     return CustomScrollView(
       slivers: [
-        SliverPadding(
-          // Clear of the back button.
-          padding: EdgeInsets.only(top: padding.top + 4),
-          sliver: _section([
-            Padding(
-              padding: side,
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: posterWidth,
-                    height: posterWidth * 1.5,
-                    child: Flight(
-                      tag: widget.flight?.tag,
-                      child: Artwork(
-                        url: _poster,
-                        under: widget.flight?.image,
-                        title: media.title,
-                        decorative: true,
-                        width: posterWidth,
-                        size: 'w780',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: _summary(media),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(padding: side, child: _actions(media)),
-            Grows(
-              key: const ValueKey('now'),
-              child: NowCard(
-                media: media,
-                services: services,
-                item: _onJellyfin,
-              ),
-            ),
-            if (media.inLibrary)
+        _section([
+          TitleHero(
+            media: media,
+            url: _poster,
+            flight: widget.flight,
+            children: [
               Grows(
-                key: const ValueKey('downloads'),
+                key: const ValueKey('now'),
                 child: Downloads(
                   media: media,
                   services: services,
@@ -401,54 +383,67 @@ class _DetailsScreenState extends State<DetailsScreen> {
                       queue.load(force: true);
                     }
                   },
-                ),
-              ),
-            if (media.inLibrary)
-              Grows(
-                key: const ValueKey('why'),
-                child: WhyCard(
-                  // Asked afresh once any of these has changed.
-                  key: ValueKey((
-                    media.monitored,
-                    media.state?.label,
-                    media.qualityProfileId,
-                  )),
-                  media: media,
-                  services: services,
-                  changes: _changes,
-                  onQuality: _quality,
-                ),
-              ),
-            if (_hasSubtitles)
-              Grows(
-                key: const ValueKey('subtitles'),
-                child: SubtitlesCard(
-                  // A new file has subtitles of its own.
-                  key: ValueKey((media.id, media.sizeOnDisk)),
-                  media: media,
-                  services: services,
-                  changes: _changes,
-                  taken: _subtitlesTaken,
-                ),
-              ),
-            if (media.overview.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                child: _overview(media.overview),
-              ),
-            if (media.fileFacts.isNotEmpty) ...[
-              const SectionHeader('File'),
-              Padding(
-                padding: side,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [for (final fact in media.fileFacts) FactTag(fact)],
+                  builder: (context, downloads, manage, stale) => NowCard(
+                    media: media,
+                    services: services,
+                    changes: _changes,
+                    item: _onJellyfin,
+                    trailer: media.trailerId ?? _extras?.trailerId,
+                    downloads: downloads,
+                    manage: manage,
+                    stale: stale,
+                    onAdd: _add,
+                    onDownload: _search,
+                  ),
                 ),
               ),
             ],
-          ]),
-        ),
+          ),
+          if (media.inLibrary)
+            Grows(
+              key: const ValueKey('why'),
+              child: WhyCard(
+                // Asked afresh once any of these has changed.
+                key: ValueKey((
+                  media.monitored,
+                  media.state?.label,
+                  media.qualityProfileId,
+                )),
+                media: media,
+                services: services,
+                changes: _changes,
+                onQuality: _quality,
+              ),
+            ),
+          if (_hasSubtitles)
+            Grows(
+              key: const ValueKey('subtitles'),
+              child: SubtitlesCard(
+                // A new file has subtitles of its own.
+                key: ValueKey((media.id, media.sizeOnDisk)),
+                media: media,
+                services: services,
+                changes: _changes,
+                taken: _subtitlesTaken,
+              ),
+            ),
+          if (media.overview.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+              child: _overview(media.overview),
+            ),
+          if (media.fileFacts.isNotEmpty) ...[
+            const SectionHeader('File'),
+            Padding(
+              padding: side,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [for (final fact in media.fileFacts) FactTag(fact)],
+              ),
+            ),
+          ],
+        ]),
         if (!media.isMovie && media.inLibrary)
           Seasons(
             key: const ValueKey('seasons'),
@@ -490,7 +485,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
             ],
             if (_extrasError != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
                 child: Text(
                   _extrasError!,
                   style: const TextStyle(color: muted),
@@ -514,61 +509,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
     ),
   );
 
-  List<Widget> _summary(Media media) {
-    // Being released is the usual thing, and goes without saying.
-    final state = switch (media.releaseStatus) {
-      'Released' || 'Continuing' || null => '',
-      final other => other,
-    };
-    return [
-      Text(
-        media.title,
-        style: const TextStyle(
-          fontSize: 22,
-          height: 1.2,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(media.facts, style: const TextStyle(color: muted, fontSize: 12)),
-      if (media.byline != null)
-        Text(
-          media.byline!,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      if (state.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        Text(
-          state.toUpperCase(),
-          style: TextStyle(
-            color: context.accentText,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-      if (Marked.of(context).statusOf(media) case final status?) ...[
-        const SizedBox(height: 6),
-        StatusLabel(status, size: 12),
-      ],
-      if (media.ratings.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 6,
-          children: [for (final r in media.ratings) RatingBadge(r)],
-        ),
-      ],
-    ];
-  }
-
   /// Four lines, with a way to read the rest when there is more.
   Widget _overview(String text) {
-    const style = TextStyle(
-      color: Color(0xFFCFCBD3),
-      fontSize: 14,
-      height: 1.45,
-    );
+    const style = TextStyle(fontSize: 15, height: 1.55);
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
@@ -625,131 +568,67 @@ class _DetailsScreenState extends State<DetailsScreen> {
     done: '$_server is searching',
   );
 
-  /// What can be done with it, in one rounded bar.
-  Widget _actions(Media media) {
-    final trailer = media.trailerId ?? _extras?.trailerId;
-    final waiting = media.inLibrary ? null : services.queue.of(media);
-    final download = media.wantsDownload;
-    final bar = Glass(
-      radius: BorderRadius.circular(36),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          // Adding fills the width; the rest take only the room they need.
-          mainAxisSize: media.inLibrary ? MainAxisSize.min : MainAxisSize.max,
-          children: [
-            if (download)
-              LabelledAction(
-                icon: Icons.download_rounded,
-                label: 'Download',
-                tooltip: 'Search for downloads',
-                color: context.accentText,
-                onPressed: _busy ? null : _search,
+  /// Everything that is not the next thing to do.
+  Widget? _menu(double frost) {
+    final media = this.media;
+    if (!media.inLibrary && media.imdbId == null) return null;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'More actions',
+      icon: const Icon(Icons.more_horiz),
+      // Over clear glass the artwork may be anything.
+      style: frost < 1
+          ? const ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(Colors.black45),
+            )
+          : null,
+      enabled: !_busy,
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        if (media.inLibrary) ...[
+          PopupMenuItem(
+            value: () => _changes.run(
+              () => services.setMonitored(media, !media.monitored),
+              done: media.monitored ? 'Not monitored' : 'Monitored',
+            ),
+            child: Text(media.monitored ? 'Stop monitoring' : 'Monitor'),
+          ),
+          PopupMenuItem(
+            value: _search,
+            child: const Text('Search for downloads'),
+          ),
+          if (media.isMovie)
+            PopupMenuItem(
+              value: _releases,
+              child: const Text('Choose a release'),
+            ),
+          if (media.isMovie && _hasSubtitles)
+            PopupMenuItem(
+              value: _chooseSubtitles,
+              child: const Text('Choose subtitles'),
+            ),
+          PopupMenuItem(value: _quality, child: const Text('Change quality')),
+          PopupMenuItem(
+            value: () => _changes.run(
+              () => services.rescan(media),
+              done: '$_server is rescanning',
+            ),
+            child: const Text('Refresh and scan'),
+          ),
+          // Their row is left out until then.
+          if (!media.isMovie && media.seasons.any(Media.isIdleSpecials))
+            PopupMenuItem(
+              value: () => _changes.run(
+                () => services.setSeasonMonitored(media, 0, true),
+                done: 'Specials monitored',
               ),
-            if (!media.inLibrary)
-              Expanded(
-                child: waiting != null && waiting.error == null
-                    ? FilledButton.tonalIcon(
-                        onPressed: () => report(
-                          context,
-                          () => services.queue.remove(waiting),
-                        ),
-                        icon: const Icon(Icons.close),
-                        label: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Cancel add'),
-                        ),
-                      )
-                    : FilledButton.icon(
-                        onPressed: _busy ? null : _add,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add'),
-                      ),
-              ),
-            if (media.inLibrary && media.isMovie)
-              LabelledAction(
-                icon: Icons.format_list_bulleted,
-                label: 'Releases',
-                tooltip: 'Choose a release',
-                onPressed: _releases,
-              ),
-            if (media.inLibrary)
-              LabelledAction(
-                icon: media.monitored ? Icons.bookmark : Icons.bookmark_border,
-                label: media.monitored ? 'Monitored' : 'Monitor',
-                tooltip: media.monitored ? 'Stop monitoring' : 'Monitor',
-                color: media.monitored ? context.accentText : null,
-                onPressed: _busy
-                    ? null
-                    : () => _changes.run(
-                        () => services.setMonitored(media, !media.monitored),
-                        done: media.monitored ? 'Not monitored' : 'Monitored',
-                      ),
-              ),
-            if (trailer != null)
-              LabelledAction(
-                icon: Icons.smart_display_outlined,
-                label: 'Trailer',
-                onPressed: () => openLink(
-                  context,
-                  Uri.https('www.youtube.com', '/watch', {'v': trailer}),
-                ),
-              ),
-            if (!media.inLibrary && media.imdbId != null)
-              LabelledAction(
-                icon: Icons.open_in_new,
-                label: 'IMDb',
-                onPressed: _openImdb,
-              ),
-            if (media.inLibrary)
-              PopupMenuButton<VoidCallback>(
-                tooltip: 'More actions',
-                color: context.surface,
-                enabled: !_busy,
-                onSelected: (action) => action(),
-                itemBuilder: (_) => [
-                  if (!download)
-                    PopupMenuItem(
-                      value: _search,
-                      child: const Text('Search for downloads'),
-                    ),
-                  if (media.imdbId != null)
-                    PopupMenuItem(
-                      value: _openImdb,
-                      child: const Text('Open in IMDb'),
-                    ),
-                  PopupMenuItem(
-                    value: _quality,
-                    child: const Text('Change quality'),
-                  ),
-                  PopupMenuItem(
-                    value: () => _changes.run(
-                      () => services.rescan(media),
-                      done: '$_server is rescanning',
-                    ),
-                    child: const Text('Refresh and scan'),
-                  ),
-                  // Their row is left out until then.
-                  if (!media.isMovie && media.seasons.any(Media.isIdleSpecials))
-                    PopupMenuItem(
-                      value: () => _changes.run(
-                        () => services.setSeasonMonitored(media, 0, true),
-                        done: 'Specials monitored',
-                      ),
-                      child: const Text('Monitor specials'),
-                    ),
-                  if (media.isMovie && _hasSubtitles)
-                    PopupMenuItem(
-                      value: _chooseSubtitles,
-                      child: const Text('Choose subtitles'),
-                    ),
-                  PopupMenuItem(value: _delete, child: const Text('Delete')),
-                ],
-              ),
-          ],
-        ),
-      ),
+              child: const Text('Monitor specials'),
+            ),
+        ],
+        if (media.imdbId != null)
+          PopupMenuItem(value: _openImdb, child: const Text('Open in IMDb')),
+        if (media.inLibrary)
+          PopupMenuItem(value: _delete, child: const Text('Delete')),
+      ],
     );
-    return media.inLibrary ? Center(child: bar) : bar;
   }
 }

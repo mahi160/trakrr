@@ -121,7 +121,7 @@ class _SeasonsState extends State<Seasons> {
               const SectionHeader('Seasons'),
               if (_error != null)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: gutter),
                   child: Text(_error!, style: const TextStyle(color: muted)),
                 ),
             ],
@@ -140,7 +140,7 @@ class _SeasonsState extends State<Seasons> {
     const corner = Radius.circular(18);
     return SliverPadding(
       key: ValueKey(number),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
       sliver: DecoratedSliver(
         decoration: BoxDecoration(
           color: context.surface,
@@ -269,9 +269,7 @@ class _SeasonsState extends State<Seasons> {
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [state, if (!monitored) 'not monitored'].join(' • '),
-        style: TextStyle(
-          color: state == 'Missing' ? context.accentText : muted,
-        ),
+        style: TextStyle(color: state == 'Missing' ? wanted : muted),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

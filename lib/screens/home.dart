@@ -12,6 +12,8 @@ import 'watching.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../skeleton.dart';
+import 'trending_stage.dart';
+import 'details_widgets.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -40,31 +42,100 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// How far the page has been scrolled, and the trending poster in front.
+  final _scroll = ValueNotifier(0.0);
+  final _shown = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  bool _scrolled(ScrollNotification scroll) {
+    if (scroll.depth == 0 && scroll.metrics.axis == Axis.vertical) {
+      _scroll.value = scroll.metrics.pixels;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     // The header is outside the page, so settings stay in reach when no server
     // answers.
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassBar('Trakrr', actions: widget.actions),
-      body: Synced(
-        resources: [
-          if (widget.services.radarr.configured) widget.services.discovery,
-          if (widget.services.hasShowLists) widget.services.trendingShows,
-          ...widget.services.calendars,
-          ...widget.services.libraries,
-          ...widget.services.watching,
-          ...widget.services.queues,
-          ...widget.services.healths,
-        ],
-        builder: (context, errors) => ListenableBuilder(
-          listenable: widget.services.hidden,
-          builder: (context, _) => _content(context, errors),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(GlassBar.height),
+        child: ValueListenableBuilder(
+          valueListenable: _scroll,
+          builder: (context, scrolled, _) => GlassBar(
+            'Trakrr',
+            actions: widget.actions,
+            // Clear over the trending colours until the page moves under it.
+            frost: (scrolled / 40).clamp(0, 1),
+            titled: true,
+          ),
         ),
-        placeholder: const PosterSkeleton(),
-        // Kept on the phone, so shown though no server answers.
-        local: [_update(), _waiting()],
       ),
+      body: Stack(
+        children: [
+          _backdrop(context),
+          NotificationListener<ScrollNotification>(
+            onNotification: _scrolled,
+            child: Synced(
+              resources: [
+                if (widget.services.radarr.configured)
+                  widget.services.discovery,
+                if (widget.services.hasShowLists) widget.services.trendingShows,
+                ...widget.services.calendars,
+                ...widget.services.libraries,
+                ...widget.services.watching,
+                ...widget.services.queues,
+                ...widget.services.healths,
+              ],
+              builder: (context, errors) => ListenableBuilder(
+                listenable: widget.services.hidden,
+                builder: (context, _) => _content(context, errors),
+              ),
+              placeholder: const PosterSkeleton(),
+              // Kept on the phone, so shown though no server answers.
+              local: [_update(), _waiting()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The colours of the poster in front, behind the whole page and moving with
+  /// it, so nothing is washed over and there is no edge.
+  Widget _backdrop(BuildContext context) {
+    final height =
+        MediaQuery.paddingOf(context).top +
+        GlassBar.height +
+        TrendingStage.bannerHeight(MediaQuery.sizeOf(context)) +
+        110;
+    return ValueListenableBuilder(
+      valueListenable: _scroll,
+      // Built once, whatever is scrolled.
+      child: ValueListenableBuilder(
+        valueListenable: _shown,
+        builder: (context, shown, _) => AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          child: switch (shown) {
+            final String url => Backdrop(
+              key: ValueKey(url),
+              url: url,
+              height: height,
+            ),
+            null => const SizedBox.shrink(),
+          },
+        ),
+      ),
+      builder: (context, scrolled, child) =>
+          Transform.translate(offset: Offset(0, -scrolled), child: child),
     );
   }
 
@@ -99,18 +170,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: pagePadding(context),
-      children: [
+      children: staggered([
         _update(),
         Errors(errors),
         _waiting(),
         // Finding something new leads, then what is coming, then watching.
         if (trending.isNotEmpty) ...[
-          SectionHeader('Trending', onTap: widget.onDiscover),
-          PosterRail(
+          SectionHeader('Trending', onTap: widget.onDiscover, tight: true),
+          TrendingStage(
             items: trending,
             onOpen: widget.onOpen,
-            width: 148,
-            swipeable: true,
+            onShown: (url) => _shown.value = url,
           ),
         ],
         SectionHeader(
@@ -127,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         if (coming.isEmpty && services.calendars.every((c) => c.data != null))
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: gutter),
             child: Text(
               'Nothing new in the next 30 days.',
               style: TextStyle(color: muted),
@@ -138,13 +208,17 @@ class _HomeScreenState extends State<HomeScreen> {
             height: _ComingCard.heightFor(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: gutter),
               itemCount: coming.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, i) => _ComingCard(
-                coming[i],
-                now: widget.now(),
-                onTap: () => widget.onOpen(coming[i].media),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) => Enter(
+                order: i + 2,
+                from: const Offset(48, 0),
+                child: _ComingCard(
+                  coming[i],
+                  now: widget.now(),
+                  onTap: () => widget.onOpen(coming[i].media),
+                ),
               ),
             ),
           ),
@@ -170,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
-      ],
+      ]),
     );
   }
 
@@ -182,9 +256,9 @@ class _HomeScreenState extends State<HomeScreen> {
       height: PosterRail.heightFor(context, width, plain: true),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: gutter),
         itemCount: recent.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, i) {
           final (:media, :item) = recent[i];
           if (media != null) {
@@ -232,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _update() => UpdateCard(
     widget.updater,
-    margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    margin: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
   );
 }
 
@@ -245,7 +319,7 @@ class _ComingCard extends StatelessWidget {
   /// The poster and two lines, which grow with the system font.
   static double heightFor(BuildContext context) {
     final text = MediaQuery.textScalerOf(context);
-    return _width * 1.5 + 8 + (text.scale(12) + text.scale(11)) * 1.6;
+    return _width * 1.5 + 12 + (text.scale(20) + text.scale(12)) * 1.4;
   }
 
   final Release release;
@@ -255,10 +329,11 @@ class _ComingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final at = release.at;
-    final when = TextStyle(
-      color: context.accentText,
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
+    const when = TextStyle(
+      fontFamily: display,
+      fontSize: 20,
+      height: 1.2,
+      fontWeight: FontWeight.w800,
     );
     return SizedBox(
       width: _width,
@@ -299,7 +374,7 @@ class _ComingCard extends StatelessWidget {
                           padding: const EdgeInsets.only(left: 6),
                           child: Text(
                             TimeOfDay.fromDateTime(at).format(context),
-                            style: const TextStyle(color: muted, fontSize: 11),
+                            style: const TextStyle(color: muted, fontSize: 12),
                           ),
                         ),
                     ],
@@ -310,7 +385,7 @@ class _ComingCard extends StatelessWidget {
                 release.detail,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: muted, fontSize: 11),
+                style: const TextStyle(color: muted, fontSize: 12),
               ),
             ],
           ),

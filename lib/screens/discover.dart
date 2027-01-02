@@ -84,12 +84,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: pagePadding(context),
-      children: [
+      children: staggered([
         KindBar(value: _kind, onChanged: (k) => setState(() => _kind = k)),
         Errors(errors),
         if (needsKey)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
             child: Material(
               color: context.surface,
               borderRadius: BorderRadius.circular(18),
@@ -129,7 +129,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ? 'Nothing to show here yet. Pull down to refresh.'
                 : 'These lists could not be loaded. Pull down to try again.',
           ),
-      ],
+      ]),
     );
   }
 }

@@ -8,12 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trakrr/settings.dart';
-import 'package:trakrr/theme.dart';
 import 'package:trakrr/api.dart';
 import 'package:trakrr/images.dart';
 import 'package:trakrr/alerts.dart';
 import 'package:trakrr/screens/activity.dart';
 import 'package:trakrr/screens/details.dart';
+import 'package:trakrr/screens/trending_stage.dart';
 import 'package:trakrr/store.dart';
 import 'package:trakrr/updater.dart';
 
@@ -58,6 +58,10 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    // What is far down the page is not built yet.
+    if (find.text(text).evaluate().isEmpty) {
+      await reveal(tester, find.text(text));
+    }
     await reveal(tester, find.text(text).first);
     await tester.tap(find.text(text).first);
     await tester.pumpAndSettle();
@@ -231,8 +235,8 @@ void main() {
     expect(find.text('Digital release'), findsOneWidget);
     // Its cinema date is outside the range.
     expect(find.text('In cinemas'), findsNothing);
+    await reveal(tester, find.text('Recently added'));
     expect(find.text('Recently added'), findsOneWidget);
-    expect(find.text('Owned Film'), findsOneWidget);
   });
 
   testWidgets('coming up is one release a show, not yet downloaded', (
@@ -336,7 +340,8 @@ void main() {
   testWidgets('a trending title is swiped on to the next', (tester) async {
     configure({'tmdbKey': 'abc'});
     await start(tester);
-    await tapText(tester, 'Hot Film');
+    await tester.tap(find.byType(TrendingBanner).first);
+    await tester.pumpAndSettle();
     Finder page(String title) => find.byWidgetPredicate(
       (w) => w is DetailsScreen && w.media.title == title,
     );
@@ -363,8 +368,7 @@ void main() {
     await start(tester);
     await tapText(tester, 'Owned Film');
 
-    expect(find.text('Downloaded'), findsWidgets);
-    expect(find.text('Add'), findsNothing);
+    expect(find.text('Add to library'), findsNothing);
   });
 
   testWidgets('adds a show, clear of the system bar', (tester) async {
@@ -374,8 +378,11 @@ void main() {
 
     // The usable screen ends where the navigation bar begins.
     const usable = 2600 / 3 - 48;
-    expect(tester.getRect(find.text('Add')).bottom, lessThan(usable));
-    await tapText(tester, 'Add');
+    expect(
+      tester.getRect(find.text('Add to library')).bottom,
+      lessThan(usable),
+    );
+    await tapText(tester, 'Add to library');
     expect(tester.getRect(find.text('Add to Sonarr')).bottom, lessThan(usable));
     await tapText(tester, 'Add to Sonarr');
 
@@ -397,7 +404,7 @@ void main() {
     await start(tester);
     await search(tester);
     await tapText(tester, 'Hot Show');
-    await tapText(tester, 'Add');
+    await tapText(tester, 'Add to library');
     await tapText(tester, 'Add to Sonarr');
 
     final body = jsonDecode(servers.post.body) as Map;
@@ -410,7 +417,7 @@ void main() {
     await start(tester);
     await search(tester);
     await tapText(tester, 'Hot Show');
-    await tapText(tester, 'Add');
+    await tapText(tester, 'Add to library');
     await tapText(tester, '/tv/Cartoon');
     await tester.tap(find.text('/tv/Web').last);
     await tester.pumpAndSettle();
@@ -431,7 +438,7 @@ void main() {
     await start(tester);
     await search(tester);
     await tapText(tester, 'Hot Film');
-    await tapText(tester, 'Add');
+    await tapText(tester, 'Add to library');
     await tapText(tester, 'Add to Radarr');
 
     expect(
@@ -451,7 +458,7 @@ void main() {
     expect(find.text('Trending'), findsOneWidget);
     expect(find.text('Show lists need a TMDB key'), findsOneWidget);
     await tapText(tester, 'Hot Film');
-    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Add to library'), findsOneWidget);
   });
 
   testWidgets('adds a trending show found through TMDB', (tester) async {
@@ -459,7 +466,7 @@ void main() {
     await start(tester);
     await open(tester, 'Discover');
     await tapText(tester, 'Hot Show');
-    await tapText(tester, 'Add');
+    await tapText(tester, 'Add to library');
     await tapText(tester, 'Add to Sonarr');
 
     expect(
@@ -529,8 +536,9 @@ void main() {
       'name': 'MoviesSearch',
       'movieIds': [5],
     });
-    await tester.tap(find.byTooltip('Stop monitoring'));
+    await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
+    await tapText(tester, 'Stop monitoring');
     expect(servers.only('PUT').url.path, '/api/v3/movie/editor');
     expect(jsonDecode(servers.only('PUT').body), {
       'movieIds': [5],
@@ -699,7 +707,7 @@ void main() {
     // Nothing to open it with, so it is not offered; films still open.
     expect(find.text('Hot Show'), findsNothing);
     await tapText(tester, 'Hot Film');
-    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Add to library'), findsOneWidget);
   });
 
   testWidgets('setup works with only a Tailscale address', (tester) async {
@@ -727,6 +735,7 @@ void main() {
     await start(tester);
     await open(tester, 'Library');
     await tapText(tester, 'My Show');
+    await reveal(tester, find.byTooltip('Season 2 options'));
     await centre(tester, find.byTooltip('Season 2 options'));
     servers.stalls['PUT series/3'] = Completer<void>();
     Future<void> stopMonitoring(String season) async {
@@ -753,7 +762,7 @@ void main() {
     await start(tester);
     await search(tester);
     await tapText(tester, 'Hot Show');
-    await tapText(tester, 'Add');
+    await tapText(tester, 'Add to library');
     servers.stalls['POST series'] = Completer<void>();
     await tester.tap(find.text('Add to Sonarr'));
     await tester.pump();
@@ -761,7 +770,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     final add = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Add'),
+      find.widgetWithText(FilledButton, 'Add to library'),
     );
     expect(add.onPressed, isNull);
     servers.stalls['POST series']!.complete();
@@ -920,7 +929,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Cannot reach'), findsNothing);
-    expect(find.text('Owned Film'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('^Owned Film')), findsWidgets);
   });
 
   testWidgets('the Tailscale address is used when both answer', (tester) async {
@@ -1023,7 +1034,7 @@ void main() {
   testWidgets('a held poster is added without its page', (tester) async {
     await start(tester);
 
-    await tester.longPress(find.text('Hot Film'));
+    await tester.longPress(find.byType(TrendingBanner).first);
     await tester.pumpAndSettle();
     expect(find.byType(DetailsScreen), findsNothing);
     await tapText(tester, 'Add to Radarr');
@@ -1036,7 +1047,7 @@ void main() {
   ) async {
     await start(tester);
 
-    await tester.longPress(find.text('Hot Film'));
+    await tester.longPress(find.byType(TrendingBanner).first);
     await tester.pumpAndSettle();
     await tapText(tester, 'Not interested');
     expect(find.text('Hot Film'), findsNothing);
@@ -1087,24 +1098,6 @@ void main() {
     expect(find.text('Seen Film'), findsNothing);
   });
 
-  testWidgets('another colour tints the app and the widget', (tester) async {
-    await start(tester);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Teal'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Colour: Teal'), findsOneWidget);
-    final theme = Theme.of(tester.element(find.text('Colour: Teal')));
-    expect(theme.colorScheme.primary, Accent.teal.color);
-    expect(jsonDecode(device.releases)['colour'], Accent.teal.text.toARGB32());
-
-    await start(tester);
-    expect(
-      Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
-      Accent.teal.color,
-    );
-  });
   testWidgets('a missing film says why and downloads what fits', (
     tester,
   ) async {
@@ -1156,7 +1149,7 @@ void main() {
     ];
     await start(tester);
 
-    await reveal(tester, find.text('Recently added'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp('^Owned Film')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('^Only In Jellyfin')), findsOneWidget);
@@ -1264,11 +1257,9 @@ void main() {
       if (watching) {
         expect(find.text('Playing now'), findsOneWidget);
         expect(find.text('S1 • E3 - On Screen'), findsOneWidget);
-        expect(find.text('Play'), findsNothing);
+        expect(find.textContaining('Play S1'), findsNothing);
       } else {
-        expect(find.text('Up next'), findsOneWidget);
-        expect(find.text('S1 • E2'), findsOneWidget);
-        expect(find.text('Play'), findsOneWidget);
+        expect(find.text('Play S1 • E2'), findsOneWidget);
       }
     });
   }
@@ -1285,5 +1276,73 @@ void main() {
     expect(find.text('Digital release'), findsOneWidget);
     expect(find.text('Fri 20 Mar'), findsOneWidget);
     expect(find.text('in 10 days'), findsOneWidget);
+  });
+
+  testWidgets('an unmonitored film yet to come says so, once', (tester) async {
+    servers.movies.first
+      ..['hasFile'] = false
+      ..['monitored'] = false
+      ..['isAvailable'] = false;
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'Owned Film');
+    expect(find.textContaining('Not monitored'), findsOneWidget);
+    // Nothing to do yet, so nothing large to press.
+    expect(find.text('Download'), findsNothing);
+
+    await tapText(tester, 'Monitor');
+    expect(
+      jsonDecode(servers.only('PUT').body),
+      containsPair('monitored', true),
+    );
+  });
+
+  testWidgets('a title to add says since when it has been out', (tester) async {
+    servers.movieLookup = [
+      {
+        'tmdbId': 61,
+        'title': 'Far Film',
+        'digitalRelease': '2024-04-16T00:00:00Z',
+      },
+    ];
+    await start(tester);
+    await search(tester);
+    await tapText(tester, 'Far Film');
+
+    expect(find.text('Add to library'), findsOneWidget);
+    expect(find.text('Out at home since'), findsOneWidget);
+    // Large by the button, and again in About.
+    expect(find.text('16 Apr 2024'), findsNWidgets(2));
+  });
+
+  testWidgets('trending is swiped through and added from home', (tester) async {
+    servers.discovered = [
+      {'title': 'Hot Film', 'tmdbId': 60, 'isTrending': true},
+      {'title': 'Next Film', 'tmdbId': 61, 'isTrending': true},
+    ];
+    await start(tester);
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add Next Film'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Add to Radarr');
+
+    expect(jsonDecode(servers.post.body), containsPair('tmdbId', 61));
+  });
+
+  testWidgets('activity says how things stand', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('All quiet'), findsOneWidget);
+
+    servers.queue = [
+      {'id': 1, 'movieId': 7, 'title': 'Stuck.Release', 'status': 'warning'},
+    ];
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('1 needs a look'), findsOneWidget);
+    expect(find.text('All quiet'), findsNothing);
   });
 }

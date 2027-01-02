@@ -92,7 +92,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 10),
         child: TextField(
           controller: _text,
           decoration: const InputDecoration(
@@ -122,7 +122,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ...controls,
                 Errors(errors),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: gutter),
                   child: Wrap(
                     spacing: 6,
                     runSpacing: 6,

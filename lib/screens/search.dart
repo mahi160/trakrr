@@ -84,7 +84,7 @@ class _SearchScreenState extends State<SearchScreen> {
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.3,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
               child: TextField(
                 controller: widget.query,
                 focusNode: widget.focus,
@@ -154,7 +154,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Errors(found.errors),
               if (found.away.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 0),
                   child: Text(
                     '${found.away.join(' and ')} out of reach. '
                     'These come from TMDB; what you add waits until '

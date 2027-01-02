@@ -15,6 +15,7 @@ class Downloads extends StatefulWidget {
     required this.services,
     required this.changes,
     required this.onFinished,
+    required this.builder,
   });
 
   final Media media;
@@ -23,6 +24,16 @@ class Downloads extends StatefulWidget {
 
   /// A download left the queue, so the library has probably changed.
   final VoidCallback onFinished;
+
+  /// Shows [items]. [manage] offers to give one up, and is null while a change
+  /// runs. [stale] says why [items] may be out of date.
+  final Widget Function(
+    BuildContext context,
+    List<Download> items,
+    Future<void> Function(Download)? manage,
+    String? stale,
+  )
+  builder;
 
   @override
   State<Downloads> createState() => _DownloadsState();
@@ -37,7 +48,18 @@ class _DownloadsState extends State<Downloads> with Polling {
   Duration get every => const Duration(seconds: 5);
 
   @override
+  void didUpdateWidget(Downloads old) {
+    super.didUpdateWidget(old);
+    if (old.media.inLibrary == widget.media.inLibrary) return;
+    _items = const [];
+    _failed = false;
+    pollNow();
+  }
+
+  @override
   Future<void> poll() async {
+    // Only what is in the library has a queue of its own.
+    if (!widget.media.inLibrary) return;
     try {
       final items = await widget.services.downloadsOf(widget.media);
       if (!mounted) return;
@@ -56,43 +78,23 @@ class _DownloadsState extends State<Downloads> with Polling {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_items.isEmpty && !_failed) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_items.isNotEmpty) const SectionHeader('Downloading'),
-        for (final item in _items)
-          DownloadCard(
-            item,
-            removing: widget.changes.item == (item.isMovie, item.key),
-            onTap: widget.changes.busy
-                ? null
-                : () async {
-                    await manageDownload(
-                      context,
-                      widget.services,
-                      widget.changes,
-                      item,
-                    );
-                    if (mounted) await pollNow();
-                  },
-          ),
-        if (_failed)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              _checked == null
-                  ? 'Download progress is unavailable.'
-                  : 'Download progress is not updating. Last checked '
-                        '${TimeOfDay.fromDateTime(_checked!).format(context)}.',
-              style: const TextStyle(color: wanted, fontSize: 12),
-            ),
-          ),
-      ],
-    );
+  Future<void> _manage(Download item) async {
+    await manageDownload(context, widget.services, widget.changes, item);
+    if (mounted) await pollNow();
   }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _items,
+    widget.changes.busy ? null : _manage,
+    !_failed
+        ? null
+        : _checked == null
+        ? 'Download progress is unavailable.'
+        : 'Download progress is not updating. Last checked '
+              '${TimeOfDay.fromDateTime(_checked!).format(context)}.',
+  );
 }
 
 class DownloadCard extends StatelessWidget {
@@ -101,68 +103,50 @@ class DownloadCard extends StatelessWidget {
     super.key,
     required this.onTap,
     this.removing = false,
+    this.art = false,
+    this.poster,
   });
 
   final Download download;
   final VoidCallback? onTap;
   final bool removing;
 
+  /// Whether its [poster] is beside it, where several titles are listed.
+  final bool art;
+  final String? poster;
+
   @override
   Widget build(BuildContext context) {
     final d = download;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
       child: Material(
         color: context.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        [
-                          d.title,
-                          if (d.detail.isNotEmpty) d.detail,
-                        ].join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
+                if (art) ...[
+                  SizedBox(
+                    width: 56,
+                    height: 84,
+                    child: Artwork(
+                      url: poster,
+                      title: d.title,
+                      width: 56,
+                      radius: 10,
+                      decorative: true,
+                      named: false,
                     ),
-                    const Icon(Icons.chevron_right, size: 18, color: muted),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: d.done,
-                  color: d.stuck ? wanted : busy,
-                  backgroundColor: context.outline,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  removing ? 'Removing…' : d.progressText,
-                  style: TextStyle(
-                    color: d.stuck ? wanted : muted,
-                    fontSize: 12,
                   ),
-                ),
-                if (d.problems.firstOrNull case final problem?)
-                  Text(
-                    problem,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: muted, fontSize: 12),
-                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(child: _about(context, d)),
               ],
             ),
           ),
@@ -170,6 +154,52 @@ class DownloadCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _about(BuildContext context, Download d) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              [d.title, if (d.detail.isNotEmpty) d.detail].join(' • '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+          ),
+          const Icon(Icons.chevron_right, size: 18, color: muted),
+        ],
+      ),
+      const SizedBox(height: 10),
+      // Fills as it is shown, and moves on smoothly as it is looked up again.
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: d.done),
+        duration: const Duration(milliseconds: 800),
+        curve: Curves.easeOutCubic,
+        builder: (context, done, _) => LinearProgressIndicator(
+          value: done,
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(3),
+          color: d.stuck ? wanted : busy,
+          backgroundColor: context.outline,
+          semanticsValue: '${(d.done * 100).round()}%',
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        removing ? 'Removing…' : d.progressText,
+        style: TextStyle(color: d.stuck ? wanted : muted, fontSize: 12),
+      ),
+      if (d.problems.firstOrNull case final problem?)
+        Text(
+          problem,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: muted, fontSize: 12),
+        ),
+    ],
+  );
 }
 
 /// Everything about one download, and the two ways to give up on it.

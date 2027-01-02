@@ -4,6 +4,8 @@ import '../data.dart';
 import '../diagnostics.dart';
 import '../jellyfin.dart';
 import '../media.dart';
+import '../theme.dart';
+import '../motion.dart';
 import '../widgets.dart';
 
 Future<void> openInJellyfin(
@@ -24,7 +26,7 @@ Future<void> openInJellyfin(
   await openLink(context, Uri.parse('$base/web/#/details?id=$itemId'));
 }
 
-/// A wide card for something on Jellyfin. It opens the title's page when
+/// A card for something on Jellyfin. It opens the title's page when
 /// Sonarr or Radarr know it, and Jellyfin itself when they do not.
 class WatchCard extends StatelessWidget {
   const WatchCard({
@@ -47,12 +49,13 @@ class WatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = services.mediaFor(item);
-    return WideCard(
+    return ResumeCard(
       // Sonarr's and Radarr's artwork also loads away from home.
       image:
-          media?.fanart ??
-          '${services.jellyfin.base}/Items/${item.id}/Images/Primary'
-              '?fillWidth=480&quality=90',
+          media?.poster ??
+          '${services.jellyfin.base}/Items/'
+              '${item.seriesId ?? item.id}/Images/Primary'
+              '?fillWidth=360&quality=90',
       title: item.title,
       detail: item.detail,
       chip: chip,
@@ -88,13 +91,14 @@ class WatchRail extends StatelessWidget {
       children: [
         SectionHeader(title, subtitle: subtitle),
         SizedBox(
-          height: WideCard.heightFor(context),
+          height: ResumeCard.heightFor(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: gutter),
             itemCount: count,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => card(i),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) =>
+                Enter(order: i + 1, from: const Offset(48, 0), child: card(i)),
           ),
         ),
       ],

@@ -2,7 +2,8 @@
 
 A small Android app for my own Sonarr, Radarr, Jellyfin and Bazarr.
 
-- **Home**: trending movies and shows you do not have yet, the next release of
+- **Home**: trending movies and shows you do not have yet, one wide banner at
+  a time (swipe for the next, ＋ to add it), the next release of
   each title that is not downloaded yet, with its local time, and what Jellyfin
   received last, then what is playing and continue watching (half-watched first, then
   the next episodes)
@@ -10,7 +11,7 @@ A small Android app for my own Sonarr, Radarr, Jellyfin and Bazarr.
   downloads and server problems
 - **Watching** (Jellyfin): what is watched stays Jellyfin's to keep; Trakrr
   shows what to play next and opens it there
-- **Activity**: every download with what is wrong with the stuck ones (remove,
+- **Activity**: how things stand in a few words, every download with what is wrong with the stuck ones (remove,
   or remove and blocklist), server warnings and free disk space
 - **Discover**: trending, popular and recommended
 - **Library**: shows and movies, filtered by downloaded or missing,
@@ -20,13 +21,15 @@ A small Android app for my own Sonarr, Radarr, Jellyfin and Bazarr.
 - **Collections**: film series you own part of, and what is missing
 - **History** (Jellyfin, from Activity): what you watched, with counts and hours
 - **Search**: finds shows and movies together as you type, then add them
-- **Title page**: first, what is playing or what to watch next, and when the
-  next episode or release is. A Download action shows only when something is
-  missing. Then file details, live download progress,
-  seasons and episodes (empty, unmonitored specials are in the menu), cast, where to watch, similar titles and the rest of
-  the collection. Search for releases or pick one by hand, change monitoring or quality, and delete
-  (files are kept unless you tick the box).
-  Opened from Trending or a Discover row, a swipe goes to the next title.
+- **Title page**: the whole poster, in its own colours, and one large button
+  for what to do next: Add to library, Play or Resume, Download, or the
+  download's progress. A trailer button sits beside it, then when the next
+  episode or release is, or since when a movie has been out. A problem shows
+  only when there is one. Below: seasons and episodes (empty, unmonitored
+  specials are in the menu), file details, cast, where to watch, similar titles
+  and the rest of the collection. Monitoring, releases to pick by hand,
+  subtitles, quality and delete are in ⋯ (files are kept unless you tick the
+  box). Opened from Trending or a Discover row, a swipe goes to the next title.
 - **Settings**: a row for each server saying whether it answers; tap one to
   change it
 - **Home screen widget**: coming releases
@@ -41,8 +44,12 @@ the servers are unreachable. Pull down to refresh by hand. Images are
 downloaded once.
 
 Trending and Discover leave out what you have watched, even after it is
-deleted, as long as Trakrr saw it as watched first. Settings has five colours, which tint the
-backgrounds too.
+deleted, as long as Trakrr saw it as watched first.
+
+The app is near black and white, so the artwork is the only colour: a title
+page takes its colours from the poster and the top of Home from the banner.
+Pages come into place part by part, unless the phone is set to remove
+animations.
 
 ## Why isn't it here?
 
@@ -148,7 +155,8 @@ Movie lists in Discover come from Radarr and need nothing extra. Show lists,
 where to watch and similar titles need a free TMDB key from <https://www.themoviedb.org/settings/api>. IMDb
 ratings come from Radarr.
 
-The font is Spline Sans (`assets/fonts/OFL.txt`).
+The fonts are Figtree and Big Shoulders
+(`assets/fonts/OFL.txt`).
 
 ## Build
 

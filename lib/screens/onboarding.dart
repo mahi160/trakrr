@@ -3,8 +3,10 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../motion.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../widgets.dart' show staggered;
 import 'connect.dart';
 
 enum _Step { welcome, sonarr, radarr, jellyfin, tmdb, done }
@@ -15,6 +17,16 @@ const _services = [
   (step: _Step.jellyfin, name: 'Jellyfin', icon: Icons.play_circle_rounded),
   (step: _Step.tmdb, name: 'TMDB', icon: Icons.auto_awesome_rounded),
 ];
+
+/// The light over each step: its own colour, as a title page has its poster's.
+const _glows = {
+  _Step.welcome: Color(0xFFD6248A),
+  _Step.sonarr: Color(0xFF2E9BE8),
+  _Step.radarr: Color(0xFFE8A321),
+  _Step.jellyfin: Color(0xFF9B59D0),
+  _Step.tmdb: Color(0xFF17B3B0),
+  _Step.done: Color(0xFF35B978),
+};
 
 /// First-run setup, one service at a time.
 class OnboardingScreen extends StatefulWidget {
@@ -45,6 +57,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String? _error;
   // Counts steps taken, to tell a check of an earlier visit apart.
   int _visit = 0;
+  // Which way the last step went, for the side the next page comes from.
+  int _way = 1;
 
   @override
   void dispose() {
@@ -77,6 +91,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     _visit++;
     setState(() {
+      _way = step.index < _step.index ? -1 : 1;
       _step = step;
       _error = null;
       _busy = false;
@@ -173,41 +188,90 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!didPop) _go(_Step.values[_step.index - 1]);
       },
       child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              if (_step != _Step.welcome) _progress(),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: LayoutBuilder(
-                    key: ValueKey(_step),
-                    builder: (context, constraints) => SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight - 48,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: _page(),
+        body: _light(
+          SafeArea(
+            child: Column(
+              children: [
+                if (_step != _Step.welcome) _progress(),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 420),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: _slide,
+                    child: LayoutBuilder(
+                      key: ValueKey(_step),
+                      builder: (context, constraints) => Arrival(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(gutter),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight - gutter * 2,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: staggered(_page()),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _buttons(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
+                  child: FilledButtonTheme(
+                    data: FilledButtonThemeData(
+                      style: Theme.of(context).filledButtonTheme.style
+                          ?.copyWith(
+                            minimumSize: const WidgetStatePropertyAll(
+                              Size(64, 60),
+                            ),
+                          ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _buttons(),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// This step's colour, coming from above and turning into the next one's.
+  Widget _light(Widget child) => TweenAnimationBuilder<Color?>(
+    tween: ColorTween(end: _glows[_step]),
+    duration: const Duration(milliseconds: 600),
+    child: child,
+    builder: (context, colour, child) => DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.6, -1.1),
+          radius: 1.3,
+          colors: [colour!.withValues(alpha: 0.5), colour.withValues(alpha: 0)],
+        ),
+      ),
+      child: child,
+    ),
+  );
+
+  /// Steps move along a line: forward from the right, back from the left.
+  Widget _slide(Widget child, Animation<double> animation) {
+    final coming = child.key == ValueKey(_step);
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween(
+          begin: Offset((coming ? 0.25 : -0.25) * _way, 0),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
       ),
     );
   }
@@ -239,12 +303,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       color: service.step == _step
                           ? context.accent
                           : _connected(service.step)
-                          ? Colors.white
-                          : context.outline,
+                          ? good
+                          : Colors.white38,
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      height: 3,
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 500),
+                      curve: Curves.easeOutCubic,
+                      height: 4,
                       decoration: BoxDecoration(
                         color: service.step.index <= _step.index
                             ? context.accent
@@ -261,23 +327,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  /// Large and from the left, as a title's name is.
   List<Widget> _heading(String title, String text, {IconData? icon}) => [
     if (icon != null && !_typing) ...[
-      Center(child: _Halo(icon)),
-      const SizedBox(height: 20),
+      Align(alignment: Alignment.centerLeft, child: _Badge(icon)),
+      const SizedBox(height: 24),
     ],
-    Text(
-      title,
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+    MediaQuery.withClampedTextScaling(
+      // Already large.
+      maxScaleFactor: 1.3,
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontFamily: display,
+          fontSize: 46,
+          height: 1.05,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     ),
-    const SizedBox(height: 8),
-    Text(
-      text,
-      textAlign: TextAlign.center,
-      style: const TextStyle(color: muted, height: 1.45),
-    ),
-    const SizedBox(height: 24),
+    const SizedBox(height: 10),
+    Text(text, style: const TextStyle(color: muted, height: 1.5, fontSize: 15)),
+    const SizedBox(height: 28),
   ];
 
   Widget? get _errorText => _error == null
@@ -289,8 +360,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<Widget> _page() => switch (_step) {
     _Step.welcome => [
-      Center(child: Image.asset('assets/icon.png', width: 112, height: 112)),
-      const SizedBox(height: 20),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.6, end: 1),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutBack,
+          builder: (_, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: Image.asset('assets/icon.png', width: 96, height: 96),
+        ),
+      ),
+      const SizedBox(height: 24),
       ..._heading(
         'Welcome to Trakrr',
         'Your Sonarr, Radarr and Jellyfin in one place. To start you need '
@@ -392,7 +473,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: context.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Material(
         color: Colors.transparent,
@@ -401,11 +482,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             service.icon,
             color: connected ? context.accent : muted,
           ),
-          title: Text(service.name),
+          title: Text(
+            service.name,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
           trailing: connected
-              ? Icon(
+              ? const Icon(
                   Icons.check_circle,
-                  color: context.accent,
+                  color: good,
                   semanticLabel: 'Connected',
                 )
               : const Text('Skipped', style: TextStyle(color: muted)),
@@ -447,29 +531,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// A large icon in a soft accent glow.
-class _Halo extends StatelessWidget {
-  const _Halo(this.icon);
+/// A step's icon, popping into place.
+class _Badge extends StatelessWidget {
+  const _Badge(this.icon);
 
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 96,
-      height: 96,
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0.4, end: 1),
+    duration: const Duration(milliseconds: 600),
+    curve: Curves.easeOutBack,
+    builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+    child: Container(
+      width: 76,
+      height: 76,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            context.accent.withValues(alpha: 0.45),
-            context.accent.withValues(alpha: 0.08),
-          ],
-        ),
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(24),
       ),
-      child: Icon(icon, size: 48, color: Colors.white),
-    );
-  }
+      child: Icon(icon, size: 40),
+    ),
+  );
 }
 
 class _Feature extends StatelessWidget {
@@ -489,7 +572,7 @@ class _Feature extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: context.accent.withValues(alpha: 0.16),
+              color: context.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(icon, color: context.accent),

@@ -216,7 +216,7 @@ class Errors extends StatelessWidget {
         for (final error in errors)
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            margin: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: context.surface,

@@ -1,57 +1,12 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'diagnostics.dart';
 import 'motion.dart';
-
-/// The colours the app can be tinted with. White reads on [color]; [text] is
-/// it lightened, to stay readable as small text. None is a status colour.
-enum Accent {
-  magenta('Magenta', Color(0xFFD6248A), Color(0xFFEE5FAE)),
-  violet('Violet', Color(0xFF7650E0), Color(0xFFAC93FA)),
-  blue('Blue', Color(0xFF2F62D9), Color(0xFF7FA6FF)),
-  teal('Teal', Color(0xFF0C7F76), Color(0xFF35C8BA)),
-  red('Red', Color(0xFFD12F45), Color(0xFFFF7384));
-
-  const Accent(this.label, this.color, this.text);
-
-  final String label;
-  final Color color;
-  final Color text;
-}
-
-/// The chosen [Accent], kept between starts.
-class AccentChoice extends ValueNotifier<Accent> {
-  AccentChoice() : super(Accent.magenta);
-
-  static const _storage = FlutterSecureStorage();
-  static const _key = 'accent';
-
-  Future<void> load() async {
-    try {
-      final saved = await _storage.read(key: _key);
-      value = Accent.values.asNameMap()[saved] ?? value;
-    } catch (e) {
-      diagnose('accent', e);
-    }
-  }
-
-  Future<void> choose(Accent accent) async {
-    value = accent;
-    try {
-      await _storage.write(key: _key, value: accent.name);
-    } catch (e) {
-      // Holds until the app is closed.
-      diagnose('accent', e);
-    }
-  }
-}
 
 extension Accents on BuildContext {
   Color get accent => Theme.of(this).colorScheme.primary;
   Color get accentText => Theme.of(this).colorScheme.secondary;
 
-  /// The greys of the app, each tinted with the accent.
+  /// The greys of the app; a title page tints them after its poster.
   Color get background => Theme.of(this).scaffoldBackgroundColor;
   Color get surface => Theme.of(this).colorScheme.surfaceContainerHighest;
   Color get outline => Theme.of(this).colorScheme.outline;
@@ -64,33 +19,52 @@ const good = Color(0xFF45C486);
 const busy = Color(0xFF5AA9FF);
 const wanted = Color(0xFFF0A63A);
 
-ThemeData buildTheme(Accent accent) {
-  Color tinted(int grey, double amount) =>
-      Color.alphaBlend(accent.color.withValues(alpha: amount), Color(grey));
-  final background = tinted(0xFF141416, 0.045);
-  final surface = tinted(0xFF1F1F22, 0.085);
-  final outline = tinted(0xFF39393D, 0.17);
-  final colors =
-      ColorScheme.fromSeed(
-        seedColor: accent.color,
-        brightness: Brightness.dark,
-      ).copyWith(
-        primary: accent.color,
-        secondary: accent.text,
-        onPrimary: Colors.white,
-        surface: background,
-        onSurface: Colors.white,
-        onSurfaceVariant: muted,
-        surfaceContainerHighest: surface,
-        outline: outline,
-      );
+/// The page's margin, left and right.
+const gutter = 20.0;
+
+/// The face of names, dates and headings.
+const display = 'BigShoulders';
+
+/// Near black and white, so the posters are the only colour.
+ThemeData buildTheme() => _theme(
+  ColorScheme.fromSeed(
+    seedColor: const Color(0xFF808080),
+    brightness: Brightness.dark,
+    dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+  ).copyWith(
+    primary: Colors.white,
+    secondary: Colors.white,
+    onPrimary: Colors.black,
+    secondaryContainer: const Color(0xFF2B2B2F),
+    onSecondaryContainer: Colors.white,
+    surface: const Color(0xFF0E0E10),
+    onSurface: Colors.white,
+    onSurfaceVariant: muted,
+    surfaceContainerHighest: const Color(0xFF1C1C1F),
+    outline: const Color(0xFF34343A),
+  ),
+);
+
+ThemeData posterTheme(ColorScheme colors) => _theme(
+  colors.copyWith(
+    // Small text in colour reads as it is on these.
+    secondary: colors.primary,
+    surfaceContainerHighest: colors.surfaceContainerHigh,
+    outline: colors.outlineVariant,
+  ),
+);
+
+ThemeData _theme(ColorScheme colors) {
+  const font = 'Figtree';
+  final background = colors.surface;
+  final surface = colors.surfaceContainerHighest;
   OutlineInputBorder border(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(28),
     borderSide: BorderSide(color: color, width: 1.5),
   );
   return ThemeData(
     colorScheme: colors,
-    fontFamily: 'SplineSans',
+    fontFamily: font,
     scaffoldBackgroundColor: background,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {TargetPlatform.android: CoverTransition()},
@@ -107,15 +81,15 @@ ThemeData buildTheme(Accent accent) {
       fillColor: background,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      enabledBorder: border(outline),
-      focusedBorder: border(accent.color),
-      border: border(outline),
+      enabledBorder: border(colors.outline),
+      focusedBorder: border(colors.primary),
+      border: border(colors.outline),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 50),
         textStyle: const TextStyle(
-          fontFamily: 'SplineSans',
+          fontFamily: font,
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),
@@ -124,11 +98,9 @@ ThemeData buildTheme(Accent accent) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: surface,
-      contentTextStyle: const TextStyle(
-        fontFamily: 'SplineSans',
-        color: Colors.white,
-      ),
+      contentTextStyle: const TextStyle(fontFamily: font, color: Colors.white),
     ),
+    popupMenuTheme: PopupMenuThemeData(color: surface),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,

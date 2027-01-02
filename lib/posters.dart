@@ -24,9 +24,10 @@ class Artwork extends StatelessWidget {
     required this.title,
     required this.width,
     this.size = 'w342',
-    this.radius = 12,
+    this.radius = 14,
     this.decorative = false,
     this.under,
+    this.named = true,
   });
 
   final String? url;
@@ -40,6 +41,9 @@ class Artwork extends StatelessWidget {
 
   /// The title is written beside it, so it is not read out twice.
   final bool decorative;
+
+  /// Writes the title where there is no picture; not when it is already below.
+  final bool named;
 
   /// What draws this picture; null without a [url].
   ImageProvider? provider(BuildContext context) {
@@ -63,13 +67,18 @@ class Artwork extends StatelessWidget {
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: muted, fontWeight: FontWeight.w600),
-          ),
+          child: named
+              ? Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
+              : const Icon(Icons.image_outlined, color: muted),
         ),
       ),
     );
@@ -157,14 +166,14 @@ class StatusLabel extends StatelessWidget {
   }
 }
 
-/// Room under a poster for its two text lines, which grow with the system font.
-/// A [plain] one has only its status.
+/// Room under a poster for its two lines, which grow with the system font. A
+/// [plain] one has only its status.
 double _metaHeight(BuildContext context, {bool plain = false}) {
   final text = MediaQuery.textScalerOf(context);
-  return 12 + ((plain ? 0 : text.scale(12)) + text.scale(11)) * 1.7;
+  return 14 + ((plain ? 0 : text.scale(13)) + text.scale(12)) * 1.55;
 }
 
-/// Poster with the year and status below it, as tall as its width allows.
+/// A whole poster, its name below, then where it stands or else its year.
 class PosterCard extends StatelessWidget {
   const PosterCard({
     super.key,
@@ -180,8 +189,9 @@ class PosterCard extends StatelessWidget {
   /// Among your own titles, so that one is fine goes without saying.
   final bool library;
 
-  /// The poster and what is wrong with it, without the year and length.
+  /// The poster and what is wrong with it, without the name.
   final bool plain;
+
   final double width;
   final VoidCallback onTap;
 
@@ -201,65 +211,69 @@ class PosterCard extends StatelessWidget {
           onHold: marks.copyOf(media) == null
               ? PosterHold.of(context, media)
               : null,
-          builder: (context, picture) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: width,
-                height: width * 1.5,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    picture(
-                      Artwork(
-                        url: media.poster,
-                        title: media.title,
-                        width: width,
-                        decorative: true,
+          builder: (context, picture) {
+            final poster = SizedBox(
+              width: width,
+              height: width * 1.5,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  picture(
+                    Artwork(
+                      url: media.poster,
+                      title: media.title,
+                      width: width,
+                      decorative: true,
+                      named: plain,
+                    ),
+                  ),
+                  // A film left half way; what is watched goes unmarked.
+                  if (media.isMovie &&
+                      !(seen?.played ?? false) &&
+                      (seen?.progress ?? 0) > 0)
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      bottom: 8,
+                      child: LinearProgressIndicator(
+                        value: seen!.progress,
+                        minHeight: 4,
+                        backgroundColor: Colors.black54,
                       ),
                     ),
-                    // A film left half way; what is watched goes unmarked.
-                    if (media.isMovie &&
-                        !(seen?.played ?? false) &&
-                        (seen?.progress ?? 0) > 0)
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 8,
-                        child: LinearProgressIndicator(
-                          value: seen!.progress,
-                          minHeight: 4,
-                          backgroundColor: Colors.black54,
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
-              const SizedBox(height: 8),
-              if (!plain)
-                Row(
-                  children: [
-                    Icon(
-                      media.isMovie ? Icons.movie_outlined : Icons.tv,
-                      size: 15,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        media.meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                poster,
+                const SizedBox(height: 8),
+                // The card is read out by its name already.
+                if (!plain)
+                  ExcludeSemantics(
+                    child: Text(
+                      media.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
-                ),
-              if (status != null) StatusLabel(status),
-            ],
-          ),
+                  ),
+                if (status != null)
+                  StatusLabel(status)
+                else if (!plain && !library)
+                  Text(
+                    media.meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted, fontSize: 12),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -300,15 +314,19 @@ class PosterRail extends StatelessWidget {
       height: heightFor(context, width, plain: plain),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: gutter),
         itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, i) => PosterCard(
-          media: items[i],
-          width: width,
-          library: plain,
-          plain: plain,
-          onTap: () => onOpen(items[i]),
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, i) => Enter(
+          order: i + 1,
+          from: const Offset(48, 0),
+          child: PosterCard(
+            media: items[i],
+            width: width,
+            library: plain,
+            plain: plain,
+            onTap: () => onOpen(items[i]),
+          ),
         ),
       ),
     );
@@ -339,7 +357,7 @@ class PosterGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth - 32 - 20) / 3;
+        final width = (constraints.maxWidth - gutter * 2 - 24) / 3;
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -350,24 +368,28 @@ class PosterGrid extends StatelessWidget {
             if (header != null) SliverToBoxAdapter(child: header),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
-                16,
+                gutter,
                 12,
-                16,
+                gutter,
                 MediaQuery.paddingOf(context).bottom + 16,
               ),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
                   mainAxisExtent: width * 1.5 + _metaHeight(context),
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 16,
                 ),
                 itemCount: items.length,
-                itemBuilder: (context, i) => PosterCard(
-                  media: items[i],
-                  width: width,
-                  library: library,
-                  onTap: () => onOpen(items[i]),
+                itemBuilder: (context, i) => Enter(
+                  // Across and down, like a wave.
+                  order: i % 3 + i ~/ 3,
+                  child: PosterCard(
+                    media: items[i],
+                    width: width,
+                    library: library,
+                    onTap: () => onOpen(items[i]),
+                  ),
                 ),
               ),
             ),

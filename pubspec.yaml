@@ -3,7 +3,7 @@ description: A small Android app for your own Sonarr, Radarr and Jellyfin.
 publish_to: 'none'
 
 # x.y.z+build. Both must go up for every release; see release.sh.
-version: 0.9.0+16
+version: 0.10.0+17
 
 environment:
   sdk: ^3.14.4
@@ -32,6 +32,10 @@ flutter:
     - assets/icon.png
 
   fonts:
-    - family: SplineSans
+    # Big names, dates and headings, and the text around them.
+    - family: BigShoulders
       fonts:
-        - asset: assets/fonts/SplineSans.ttf
+        - asset: assets/fonts/BigShoulders.ttf
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree.ttf

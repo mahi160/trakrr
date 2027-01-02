@@ -61,7 +61,6 @@ class UpcomingWidget : AppWidgetProvider() {
             views.addView(R.id.rows, row)
         }
         views.setTextViewText(R.id.header, listOfNotNull("Coming up", saved?.note).joinToString(" • "))
-        saved?.colour?.let { views.setTextColor(R.id.header, it) }
         views.setTextViewText(
             R.id.empty,
             when {
@@ -80,8 +79,7 @@ class UpcomingWidget : AppWidgetProvider() {
     private class Saved(
         val releases: List<Triple<String, String, String>>,
         val partial: Boolean,
-        val note: String?,
-        val colour: Int?)
+        val note: String?)
 
     private fun saved(context: Context): Saved? = try {
         val text = File(context.filesDir, "upcoming.json").readText()
@@ -115,9 +113,7 @@ class UpcomingWidget : AppWidgetProvider() {
             if (synced.isEmpty() || synced == today) null
             else "as of " + name.format(dates.parse(synced)!!),
             if (partial) "incomplete" else null)
-        // The app's chosen colour; its ARGB does not fit an Int unsigned.
-        val colour = if (whole?.has("colour") == true) whole.getLong("colour").toInt() else null
-        Saved(releases, partial, note.joinToString(", ").ifEmpty { null }, colour)
+        Saved(releases, partial, note.joinToString(", ").ifEmpty { null })
     } catch (_: Exception) {
         // Nothing saved yet.
         null

@@ -70,7 +70,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               Errors(errors),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 12),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -89,7 +89,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: gutter),
                 child: Row(
                   children: [
                     _number(films, 'Movies'),
@@ -155,7 +155,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   );
 
   static Widget _note(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
     child: Text(text, style: const TextStyle(color: muted, fontSize: 12)),
   );
 
@@ -179,7 +179,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final most = hours.fold(0.0, (a, b) => a > b ? a : b);
     if (most == 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      padding: const EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
       child: Semantics(
         label: 'Estimated hours per month',
         child: Row(

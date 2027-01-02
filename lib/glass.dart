@@ -69,6 +69,7 @@ class GlassBar extends StatelessWidget implements PreferredSizeWidget {
     this.bottom,
     this.onBack,
     this.frost = 1,
+    this.titled = false,
   });
 
   static const height = 64.0;
@@ -81,8 +82,9 @@ class GlassBar extends StatelessWidget implements PreferredSizeWidget {
   /// Shows a back button where there is no page to pop.
   final VoidCallback? onBack;
 
-  /// See [Glass.frost]. The title comes in with it.
+  /// See [Glass.frost]. The title comes in with it, unless [titled].
   final double frost;
+  final bool titled;
 
   @override
   Size get preferredSize =>
@@ -93,7 +95,7 @@ class GlassBar extends StatelessWidget implements PreferredSizeWidget {
     final back = onBack != null || Navigator.canPop(context);
     return AppBar(
       toolbarHeight: height,
-      titleSpacing: back ? 4 : 16,
+      titleSpacing: back ? 4 : gutter,
       leading: back
           ? BackButton(
               onPressed: onBack,
@@ -107,10 +109,10 @@ class GlassBar extends StatelessWidget implements PreferredSizeWidget {
           : null,
       automaticallyImplyLeading: false,
       flexibleSpace: Glass(frost: frost, child: const SizedBox.expand()),
-      title: frost == 0
+      title: frost == 0 && !titled
           ? null
           : Opacity(
-              opacity: frost,
+              opacity: titled ? 1 : frost,
               // A bar has one line's height, whatever the system font.
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
@@ -122,8 +124,10 @@ class GlassBar extends StatelessWidget implements PreferredSizeWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: back ? 20 : 26,
-                        fontWeight: FontWeight.w700,
+                        fontFamily: display,
+                        fontSize: back ? 26 : 34,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     if (subtitle case final subtitle?)
