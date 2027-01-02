@@ -967,16 +967,6 @@ class Services implements QueueTarget {
     return episodes;
   }
 
-  Future<void> setPlayed(String itemId, bool played) async {
-    try {
-      await jellyfin.setPlayed(itemId, played);
-    } finally {
-      // Also after a failure: the answer may only have been lost.
-      history.expire();
-    }
-    await Future.wait([for (final r in watching) r.load(force: true)]);
-  }
-
   // Downloads, warnings and disk space.
 
   /// Every page of the queue, as one answer. Part of it is a failure: a

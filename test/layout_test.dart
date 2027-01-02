@@ -118,7 +118,7 @@ void main() {
       await open(tester, 'Library');
       await small(tester, text: scale, keyboard: true);
 
-      for (final label in ['Downloaded', 'Missing', 'Unwatched', 'All']) {
+      for (final label in ['Downloaded', 'Missing', 'All']) {
         final pill = find.widgetWithText(Pill, label);
         await tap(tester, pill);
         expect(tester.widget<Pill>(pill).selected, isTrue);

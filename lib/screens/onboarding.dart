@@ -240,7 +240,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ? context.accent
                           : _connected(service.step)
                           ? Colors.white
-                          : outline,
+                          : context.outline,
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -248,7 +248,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       decoration: BoxDecoration(
                         color: service.step.index <= _step.index
                             ? context.accent
-                            : outline,
+                            : context.outline,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -391,7 +391,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: surface,
+        color: context.surface,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Material(

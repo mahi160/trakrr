@@ -39,7 +39,7 @@ class Glass extends StatelessWidget {
               colors: [
                 for (final sheen in const [0.09, 0.0])
                   Color.lerp(
-                    radius == null ? background : surface,
+                    radius == null ? context.background : context.surface,
                     Colors.white,
                     solid ? 0 : sheen,
                   )!.withValues(alpha: (solid ? 1 : 0.62) * amount),

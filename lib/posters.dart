@@ -59,7 +59,7 @@ class Artwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
-      color: surface,
+      color: context.surface,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(8),
@@ -76,7 +76,7 @@ class Artwork extends StatelessWidget {
     final image = provider(context);
     final under = this.under;
     final below = under == null
-        ? const ColoredBox(color: surface)
+        ? ColoredBox(color: context.surface)
         : Image(image: under, fit: BoxFit.cover, gaplessPlayback: true);
     final Widget child;
     if (image == null) {
@@ -157,32 +157,6 @@ class StatusLabel extends StatelessWidget {
   }
 }
 
-/// The one meaning of a tick: watched.
-class WatchedMark extends StatelessWidget {
-  const WatchedMark({super.key, this.size = 24});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: context.accent,
-        shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 6)],
-      ),
-      child: Icon(
-        Icons.check_rounded,
-        size: size * 0.7,
-        color: Colors.white,
-        semanticLabel: 'Watched',
-      ),
-    );
-  }
-}
-
 /// Room under a poster for its two text lines, which grow with the system font.
 /// A [plain] one has only its status.
 double _metaHeight(BuildContext context, {bool plain = false}) {
@@ -244,9 +218,10 @@ class PosterCard extends StatelessWidget {
                         decorative: true,
                       ),
                     ),
-                    if (seen?.played ?? false)
-                      const Positioned(top: 6, right: 6, child: WatchedMark())
-                    else if ((seen?.progress ?? 0) > 0 && media.isMovie)
+                    // A film left half way; what is watched goes unmarked.
+                    if (media.isMovie &&
+                        !(seen?.played ?? false) &&
+                        (seen?.progress ?? 0) > 0)
                       Positioned(
                         left: 8,
                         right: 8,
@@ -298,9 +273,13 @@ class PosterRail extends StatelessWidget {
     required this.onOpen,
     this.plain = false,
     this.width = 122,
+    this.swipeable = false,
   });
 
   final double width;
+
+  /// Whether the title page opened from here goes on to the next one.
+  final bool swipeable;
 
   /// Your own titles, shown as posters alone unless something is wrong.
   final bool plain;
@@ -317,7 +296,7 @@ class PosterRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final rail = SizedBox(
       height: heightFor(context, width, plain: plain),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
@@ -333,6 +312,7 @@ class PosterRail extends StatelessWidget {
         ),
       ),
     );
+    return swipeable ? Swipeable(items: items, child: rail) : rail;
   }
 }
 

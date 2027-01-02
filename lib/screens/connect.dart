@@ -384,7 +384,7 @@ class _JellyfinSignInState extends State<JellyfinSignIn> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: surface,
+        color: context.surface,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(

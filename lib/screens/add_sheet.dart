@@ -282,8 +282,11 @@ class _AddSheetState extends State<AddSheet> {
       child: DropdownButtonFormField<T>(
         initialValue: value,
         isExpanded: true,
-        dropdownColor: surface,
-        decoration: InputDecoration(labelText: label, fillColor: surface),
+        dropdownColor: context.surface,
+        decoration: InputDecoration(
+          labelText: label,
+          fillColor: context.surface,
+        ),
         items: [
           for (final MapEntry(:key, value: text) in choices.entries)
             DropdownMenuItem(value: key, child: Text('$text')),

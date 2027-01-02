@@ -183,6 +183,16 @@ class Media {
       (raw['sizeOnDisk'] ?? _stats?['sizeOnDisk']) as int? ?? 0;
 
   /// Regular seasons first to last, specials at the end.
+  /// Whether [season] is specials nobody asked for: not monitored, and none
+  /// here or counted as expected.
+  static bool isIdleSpecials(Map<String, dynamic> season) {
+    final stats = season['statistics'] as Map? ?? const {};
+    return season['seasonNumber'] == 0 &&
+        season['monitored'] != true &&
+        (stats['episodeFileCount'] as int? ?? 0) == 0 &&
+        (stats['episodeCount'] as int? ?? 0) == 0;
+  }
+
   List<Map<String, dynamic>> get seasons {
     final all = (raw['seasons'] as List? ?? const [])
         .cast<Map<String, dynamic>>()
@@ -276,8 +286,11 @@ class Media {
       (!isMovie &&
           (_stats == null || (_stats!['episodeFileCount'] as int? ?? 0) > 0));
 
-  bool get missing {
-    if (!inLibrary || downloaded || !monitored) return false;
+  bool get missing => monitored && wantsDownload;
+
+  /// Whether some of it is out, not here, and could be looked for.
+  bool get wantsDownload {
+    if (!inLibrary || downloaded) return false;
     if (isMovie) return raw['isAvailable'] != false;
     return (_stats?['episodeCount'] as int? ?? 0) > 0;
   }

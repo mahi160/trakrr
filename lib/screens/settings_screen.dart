@@ -10,7 +10,6 @@ import '../settings.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../updater.dart';
-import '../widgets.dart';
 import 'connect.dart';
 import 'onboarding.dart';
 import '../device.dart';
@@ -194,11 +193,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _checkForUpdates() async {
-    final result = await widget.updater.check(manual: true);
-    if (mounted) _say(result);
-  }
-
   /// Saves the open page's fields, and nothing else.
   Future<void> _save() async {
     final section = widget.section.value!;
@@ -380,7 +374,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onTap: () => _open('tmdb'),
       ),
     ]),
-    UpdateCard(widget.updater, margin: const EdgeInsets.only(bottom: 16)),
     _Group('App', [
       _Colours(widget.accent),
       if (_saved('sonarr', 'Key') || _saved('radarr', 'Key'))
@@ -404,12 +397,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (mounted) setState(() {});
           },
         ),
-      _Row(
-        icon: Icons.system_update_rounded,
-        title: 'Check for updates',
-        detail: Text('Version ${widget.updater.version}'),
-        onTap: _checkForUpdates,
-      ),
+      _Updates(widget.updater),
       _Row(
         icon: Icons.restart_alt_rounded,
         title: 'Run setup again',
@@ -539,7 +527,7 @@ class _Group extends StatelessWidget {
             children: [
               for (final (i, row) in rows.indexed) ...[
                 if (i > 0) const SizedBox(height: 2),
-                Material(color: surface, child: row),
+                Material(color: context.surface, child: row),
               ],
             ],
           ),
@@ -579,6 +567,68 @@ class _Row extends StatelessWidget {
     ),
     trailing: trailing,
     onTap: onTap,
+  );
+}
+
+/// Checks, says what came of it and installs, all in one row of one height:
+/// nothing moves, and nothing covers the page.
+class _Updates extends StatefulWidget {
+  const _Updates(this.updater);
+
+  final Updater updater;
+
+  @override
+  State<_Updates> createState() => _UpdatesState();
+}
+
+class _UpdatesState extends State<_Updates> {
+  bool _checking = false;
+  String? _said;
+
+  Updater get updater => widget.updater;
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    final said = await updater.check(manual: true);
+    if (mounted) {
+      setState(() {
+        _checking = false;
+        _said = said;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: updater,
+    builder: (context, _) {
+      final version = updater.available;
+      final progress = updater.progress;
+      final said = _checking
+          ? 'Checking…'
+          : updater.error ??
+                (version == null ? _said : null) ??
+                'Version ${updater.version}';
+      return _Row(
+        icon: Icons.system_update_rounded,
+        title: version == null
+            ? 'Check for updates'
+            : 'Version $version is available',
+        detail: progress == null
+            ? Text(said, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(13) * 1.5,
+                child: Center(child: LinearProgressIndicator(value: progress)),
+              ),
+        trailing: version == null || progress != null
+            ? const SizedBox.shrink()
+            : FilledButton(
+                onPressed: updater.install,
+                child: const Text('Update'),
+              ),
+        onTap: version == null ? _check : updater.install,
+      );
+    },
   );
 }
 

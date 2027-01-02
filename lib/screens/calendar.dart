@@ -62,7 +62,7 @@ class CalendarScreen extends StatelessWidget {
                           ),
                         ),
                       Card(
-                        color: surface,
+                        color: context.surface,
                         margin: const EdgeInsets.only(bottom: 8),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),

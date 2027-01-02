@@ -63,6 +63,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// For a title that is all here, searching is in the menu.
+  Future<void> searchForDownloads(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Search for downloads');
+  }
+
   testWidgets('first launch walks through each service', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await start(tester);
@@ -170,21 +177,46 @@ void main() {
     );
   });
 
-  testWidgets('watched titles are marked and can be unmarked', (tester) async {
+  testWidgets('the library says nothing of what is watched', (tester) async {
     configure(signedIn);
     await start(tester);
     await open(tester, 'Library');
-    expect(find.bySemanticsLabel(RegExp('Watched')), findsOneWidget);
 
-    await tapText(tester, 'Unwatched');
-    expect(find.text('Owned Film'), findsNothing);
-    await tapText(tester, 'All');
-    await tester.tap(find.text('Owned Film'));
+    expect(find.text('Owned Film'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Watched')), findsNothing);
+    expect(find.text('Unwatched'), findsNothing);
+  });
+
+  testWidgets('empty specials wait in the menu', (tester) async {
+    servers.shows.add({
+      'id': 3,
+      'tvdbId': 42,
+      'title': 'My Show',
+      'monitored': true,
+      'seasons': [
+        for (final number in [0, 1])
+          {
+            'seasonNumber': number,
+            'monitored': number > 0,
+            'statistics': {'episodeFileCount': 0, 'episodeCount': number},
+          },
+      ],
+      'statistics': {'episodeFileCount': 0, 'episodeCount': 1},
+    });
+    await start(tester);
+    await open(tester, 'Library');
+    await tapText(tester, 'My Show');
+    await reveal(tester, find.text('Season 1'));
+    expect(find.text('Specials'), findsNothing);
+
+    await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Mark unwatched');
+    await tapText(tester, 'Monitor specials');
 
-    expect(servers.only('DELETE').url.path, '/UserPlayedItems/film');
-    expect(find.text('Mark watched'), findsOneWidget);
+    final sent = jsonDecode(servers.only('PUT').body) as Map;
+    expect((sent['seasons'] as List).first, containsPair('monitored', true));
+    await reveal(tester, find.text('Specials'));
+    expect(find.text('Specials'), findsOneWidget);
   });
 
   testWidgets('home shows releases by day and the library', (tester) async {
@@ -299,6 +331,32 @@ void main() {
     await tapText(tester, 'Trending');
     // Discover lists everything, owned or not.
     expect(find.text('Had Film'), findsOneWidget);
+  });
+
+  testWidgets('a trending title is swiped on to the next', (tester) async {
+    configure({'tmdbKey': 'abc'});
+    await start(tester);
+    await tapText(tester, 'Hot Film');
+    Finder page(String title) => find.byWidgetPredicate(
+      (w) => w is DetailsScreen && w.media.title == title,
+    );
+    expect(page('Hot Film'), findsOneWidget);
+
+    Future<void> swipe(double by) async {
+      await tester.flingFrom(const Offset(200, 300), Offset(by, 0), 1000);
+      await tester.pumpAndSettle();
+    }
+
+    await swipe(-300);
+    expect(page('Hot Show'), findsOneWidget);
+    expect(page('Hot Film'), findsNothing);
+
+    await swipe(300);
+    expect(page('Hot Film'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsScreen), findsNothing);
   });
 
   testWidgets('a library title offers no Add button', (tester) async {
@@ -466,7 +524,7 @@ void main() {
     await tapText(tester, 'Owned Film');
 
     expect(find.textContaining('Downloading • 75%'), findsOneWidget);
-    await tapText(tester, 'Search');
+    await searchForDownloads(tester);
     expect(jsonDecode(servers.post.body), {
       'name': 'MoviesSearch',
       'movieIds': [5],
@@ -846,7 +904,7 @@ void main() {
     network!.success(null);
     await tester.pumpAndSettle();
     // A change is never retried, so it must go to the right place first.
-    await tapText(tester, 'Search');
+    await searchForDownloads(tester);
 
     expect(servers.post.url.host, 'tail');
     expect(find.text('Radarr is searching'), findsOneWidget);
@@ -872,7 +930,7 @@ void main() {
     });
     await start(tester);
     await tapText(tester, 'Owned Film');
-    await tapText(tester, 'Search');
+    await searchForDownloads(tester);
 
     expect(servers.post.url.host, '100.64.0.1');
     for (final request in servers.requests) {
@@ -1065,7 +1123,14 @@ void main() {
     expect(find.text('A release that fits is there now.'), findsOneWidget);
 
     await tapText(tester, 'Download it');
-    await tapText(tester, 'Download');
+    // The page's own action has the same name: this is the dialog's.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Download'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(servers.post.url.path, '/api/v3/release');
     expect(find.text('Why isn’t it here?'), findsNothing);
   });

@@ -52,7 +52,7 @@ class _PosterSkeletonState extends State<PosterSkeleton>
           for (var i = 0; i < 9; i++)
             DecoratedBox(
               decoration: BoxDecoration(
-                color: surface,
+                color: context.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
             ),

@@ -135,7 +135,7 @@ class _WhyCardState extends State<WhyCard> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
-        color: surface,
+        color: context.surface,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(

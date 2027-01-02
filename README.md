@@ -8,11 +8,12 @@ A small Android app for my own Sonarr, Radarr, Jellyfin and Bazarr.
   the next episodes)
 - Every tab has Activity and Settings at the top; Activity counts stuck
   downloads and server problems
-- **Watching** (Jellyfin): mark watched or unwatched; open a title in Jellyfin
+- **Watching** (Jellyfin): what is watched stays Jellyfin's to keep; Trakrr
+  shows what to play next and opens it there
 - **Activity**: every download with what is wrong with the stuck ones (remove,
   or remove and blocklist), server warnings and free disk space
 - **Discover**: trending, popular and recommended
-- **Library**: shows and movies, filtered by downloaded, missing or unwatched,
+- **Library**: shows and movies, filtered by downloaded or missing,
   sorted by date added, name or size
 - **Free up space**: what you have watched, biggest first, to delete together.
   A show still airing loses only its watched episodes and stays in Sonarr
@@ -20,10 +21,12 @@ A small Android app for my own Sonarr, Radarr, Jellyfin and Bazarr.
 - **History** (Jellyfin, from Activity): what you watched, with counts and hours
 - **Search**: finds shows and movies together as you type, then add them
 - **Title page**: first, what is playing or what to watch next, and when the
-  next episode or release is. Then file details, live download progress,
-  seasons and episodes, cast, where to watch, similar titles and the rest of the collection. Search
-  for releases or pick one by hand, change monitoring or quality, and delete
-  (files are kept unless you tick the box)
+  next episode or release is. A Download action shows only when something is
+  missing. Then file details, live download progress,
+  seasons and episodes (empty, unmonitored specials are in the menu), cast, where to watch, similar titles and the rest of
+  the collection. Search for releases or pick one by hand, change monitoring or quality, and delete
+  (files are kept unless you tick the box).
+  Opened from Trending or a Discover row, a swipe goes to the next title.
 - **Settings**: a row for each server saying whether it answers; tap one to
   change it
 - **Home screen widget**: coming releases
@@ -38,7 +41,8 @@ the servers are unreachable. Pull down to refresh by hand. Images are
 downloaded once.
 
 Trending and Discover leave out what you have watched, even after it is
-deleted, as long as Trakrr saw it as watched first. Settings has five colours.
+deleted, as long as Trakrr saw it as watched first. Settings has five colours, which tint the
+backgrounds too.
 
 ## Why isn't it here?
 

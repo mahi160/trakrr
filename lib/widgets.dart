@@ -187,7 +187,7 @@ class UpdateCard extends StatelessWidget {
           margin: margin,
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           decoration: BoxDecoration(
-            color: surface,
+            color: context.surface,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Row(
@@ -257,7 +257,7 @@ class Pill extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: selected ? context.accent : outline,
+            color: selected ? context.accent : context.outline,
             width: 1.5,
           ),
         ),
@@ -417,10 +417,32 @@ class NavBar extends StatelessWidget {
         // The bar has no room to grow as far as a page does.
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
-          child: Row(
+          child: Stack(
             children: [
-              for (final (i, tab) in tabs.indexed)
-                Expanded(child: _tab(context, i, tab)),
+              // Slides from the tab left to the one chosen.
+              Positioned.fill(
+                child: AnimatedAlign(
+                  duration: const Duration(milliseconds: 380),
+                  curve: Curves.easeInOutCubicEmphasized,
+                  alignment: Alignment(2 * index / (tabs.length - 1) - 1, 0),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / tabs.length,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.accent,
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final (i, tab) in tabs.indexed)
+                    Expanded(child: _tab(context, i, tab)),
+                ],
+              ),
             ],
           ),
         ),
@@ -439,18 +461,20 @@ class NavBar extends StatelessWidget {
       child: InkWell(
         onTap: () => onSelect(i),
         borderRadius: BorderRadius.circular(28),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+        // The sliding highlight answers the tap.
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: context.accent.withValues(alpha: selected ? 1 : 0),
-            borderRadius: BorderRadius.circular(28),
-          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(selected ? filled : icon, color: color),
+              AnimatedScale(
+                scale: selected ? 1.15 : 1,
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.easeOutBack,
+                child: Icon(selected ? filled : icon, color: color),
+              ),
               Text(
                 label,
                 maxLines: 1,
@@ -547,7 +571,7 @@ class ToolTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: surface,
+      color: context.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -626,7 +650,7 @@ Future<bool> confirm(
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: surface,
+        backgroundColor: context.surface,
         // Title and buttons alone can fill a small screen with large text.
         scrollable: true,
         title: Text(title),

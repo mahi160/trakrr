@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
-import '../jellyfin.dart';
 import '../media.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -16,15 +15,11 @@ class Seasons extends StatefulWidget {
     required this.media,
     required this.services,
     required this.changes,
-    this.jellyfin,
   });
 
   final Media media;
   final Services services;
   final Changes changes;
-
-  /// The show on Jellyfin, when it is there.
-  final JellyItem? jellyfin;
 
   @override
   State<Seasons> createState() => _SeasonsState();
@@ -34,11 +29,9 @@ class _SeasonsState extends State<Seasons> {
   /// Each season's episodes, in order.
   Map<int, List<Map<String, dynamic>>>? _episodes;
   String? _error;
-  Map<(int, int), JellyItem> _watched = const {};
-  String? _watchedError;
 
   /// The latest requests; answers to earlier ones are dropped.
-  int _episodeRequest = 0, _watchedRequest = 0;
+  int _episodeRequest = 0;
   final _open = <int>{};
 
   Services get services => widget.services;
@@ -47,7 +40,6 @@ class _SeasonsState extends State<Seasons> {
   void initState() {
     super.initState();
     _load();
-    _loadWatched();
   }
 
   @override
@@ -56,36 +48,10 @@ class _SeasonsState extends State<Seasons> {
     // A new object means the library or the watch history was fetched again;
     // only a change to this show is a reason to ask for its episodes again.
     if (old.media.id != widget.media.id) _episodes = null;
-    if (old.jellyfin?.id != widget.jellyfin?.id) {
-      _watched = const {};
-      _watchedError = null;
-    }
     if (!identical(old.media.raw, widget.media.raw) &&
         (_error != null ||
             jsonEncode(old.media.raw) != jsonEncode(widget.media.raw))) {
       _load();
-    }
-    if (!identical(old.jellyfin, widget.jellyfin)) _loadWatched();
-  }
-
-  Future<void> _loadWatched() async {
-    final request = ++_watchedRequest;
-    final id = widget.jellyfin?.id;
-    if (id == null) return;
-    try {
-      final watched = await services.watchedEpisodes(id);
-      if (!mounted || request != _watchedRequest) return;
-      setState(() {
-        _watched = watched;
-        _watchedError = null;
-      });
-    } catch (e) {
-      if (!mounted || request != _watchedRequest) return;
-      // Old marks would offer the wrong action.
-      setState(() {
-        _watched = const {};
-        _watchedError = 'What is watched could not be loaded. $e';
-      });
     }
   }
 
@@ -131,7 +97,7 @@ class _SeasonsState extends State<Seasons> {
   Widget _menu(String what, List<(String, VoidCallback?)> actions) =>
       PopupMenuButton<VoidCallback>(
         tooltip: '$what options',
-        color: surface,
+        color: context.surface,
         onSelected: (action) => action(),
         itemBuilder: (_) => [
           for (final (label, action) in actions)
@@ -146,11 +112,6 @@ class _SeasonsState extends State<Seasons> {
   /// Slivers, so a season of hundreds only builds the rows near the screen.
   @override
   Widget build(BuildContext context) {
-    // Counted in one pass, not once over everything for each season.
-    final seen = <int, int>{};
-    for (final MapEntry(:key, :value) in _watched.entries) {
-      if (value.played) seen[key.$1] = (seen[key.$1] ?? 0) + 1;
-    }
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
@@ -163,33 +124,16 @@ class _SeasonsState extends State<Seasons> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(_error!, style: const TextStyle(color: muted)),
                 ),
-              if (_watchedError != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _watchedError!,
-                        style: const TextStyle(color: muted),
-                      ),
-                      TextButton(
-                        onPressed: _loadWatched,
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
         for (final season in widget.media.seasons)
-          _season(season, seen[season['seasonNumber']] ?? 0),
+          if (!Media.isIdleSpecials(season)) _season(season),
       ],
     );
   }
 
-  Widget _season(Map<String, dynamic> season, int seen) {
+  Widget _season(Map<String, dynamic> season) {
     final number = season['seasonNumber'] as int;
     final open = _open.contains(number);
     final episodes = _episodes?[number] ?? const [];
@@ -198,13 +142,13 @@ class _SeasonsState extends State<Seasons> {
       key: ValueKey(number),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       sliver: DecoratedSliver(
-        decoration: const BoxDecoration(
-          color: surface,
+        decoration: BoxDecoration(
+          color: context.surface,
           borderRadius: BorderRadius.all(corner),
         ),
         sliver: SliverMainAxisGroup(
           slivers: [
-            SliverToBoxAdapter(child: _header(season, number, open, seen)),
+            SliverToBoxAdapter(child: _header(season, number, open)),
             if (open)
               SliverList.builder(
                 itemCount: episodes.length,
@@ -224,7 +168,7 @@ class _SeasonsState extends State<Seasons> {
     );
   }
 
-  Widget _header(Map<String, dynamic> season, int number, bool open, int seen) {
+  Widget _header(Map<String, dynamic> season, int number, bool open) {
     final name = number == 0 ? 'Specials' : 'Season $number';
     final stats = season['statistics'] as Map? ?? const {};
     final files = stats['episodeFileCount'] as int? ?? 0;
@@ -246,7 +190,6 @@ class _SeasonsState extends State<Seasons> {
               subtitle: Text(
                 [
                   '$files of $aired episodes',
-                  if (seen > 0) '$seen watched',
                   if (size > 0) formatSize(size),
                   if (!monitored) 'not monitored',
                 ].join(' • '),
@@ -286,7 +229,7 @@ class _SeasonsState extends State<Seasons> {
             LinearProgressIndicator(
               value: aired > 0 ? files / aired : 0,
               minHeight: 3,
-              backgroundColor: outline,
+              backgroundColor: context.outline,
             ),
             if (open && _episodes == null && _error == null)
               const Padding(
@@ -319,23 +262,13 @@ class _SeasonsState extends State<Seasons> {
       state = 'Missing';
     }
     final title = '${episode['episodeNumber']}. ${episode['title'] ?? ''}';
-    final seen =
-        _watched[(
-          episode['seasonNumber'] as int,
-          episode['episodeNumber'] as int,
-        )];
     final overview = episode['overview'] as String? ?? '';
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        [
-          state,
-          if (seen != null && !seen.played && seen.progress > 0)
-            '${(seen.progress * 100).round()}% watched',
-          if (!monitored) 'not monitored',
-        ].join(' • '),
+        [state, if (!monitored) 'not monitored'].join(' • '),
         style: TextStyle(
           color: state == 'Missing' ? context.accentText : muted,
         ),
@@ -343,18 +276,6 @@ class _SeasonsState extends State<Seasons> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (seen != null)
-            IconButton(
-              tooltip: seen.played
-                  ? 'Mark $title unwatched'
-                  : 'Mark $title watched',
-              icon: seen.played
-                  ? const WatchedMark(size: 22)
-                  : const Icon(Icons.radio_button_unchecked, color: muted),
-              onPressed: _change(
-                () => services.setPlayed(seen.id, !seen.played),
-              ),
-            ),
           _menu(title, [
             (
               'Search automatically',

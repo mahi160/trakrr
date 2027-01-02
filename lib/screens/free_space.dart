@@ -182,7 +182,7 @@ class _FreeSpaceScreenState extends State<FreeSpaceScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        backgroundColor: surface,
+        backgroundColor: context.surface,
         scrollable: true,
         title: const Text('Not everything was deleted'),
         content: Text(failed.join('\n\n')),

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
-import '../jellyfin.dart';
 import '../media.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -10,7 +9,7 @@ import 'free_space.dart';
 import '../glass.dart';
 import '../skeleton.dart';
 
-enum _Show { everything, downloaded, missing, unwatched }
+enum _Show { everything, downloaded, missing }
 
 enum _Sort { added, name, size }
 
@@ -43,7 +42,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
-  List<Media> _visible(WatchIndex watched) {
+  List<Media> _visible() {
     final all = switch (_sort) {
       _Sort.added => widget.services.newest,
       _Sort.name => widget.services.byName,
@@ -57,7 +56,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               _Show.everything => true,
               _Show.downloaded => m.downloaded,
               _Show.missing => m.missing,
-              _Show.unwatched => !(watched.find(m)?.played ?? true),
             })
           m,
     ];
@@ -65,12 +63,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final jellyfin = widget.services.jellyfin.configured;
     final labels = {
       _Show.everything: 'All',
       _Show.downloaded: 'Downloaded',
       _Show.missing: 'Missing',
-      if (jellyfin) _Show.unwatched: 'Unwatched',
     };
     final controls = [
       KindBar(
@@ -81,7 +77,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           children: [
             PopupMenuButton<_Sort>(
               tooltip: 'Sort',
-              color: surface,
+              color: context.surface,
               icon: const Icon(Icons.sort),
               initialValue: _sort,
               onSelected: (v) => setState(() => _sort = v),
@@ -111,13 +107,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       extendBodyBehindAppBar: true,
       appBar: GlassBar('Library', actions: widget.actions),
       body: Synced(
-        resources: [
-          ...widget.services.libraries,
-          if (jellyfin) widget.services.watched,
-        ],
+        resources: widget.services.libraries,
         placeholder: const PosterSkeleton(),
         builder: (context, errors) {
-          final items = _visible(widget.services.watchIndex);
+          final items = _visible();
           return PosterGrid(
             items: items,
             onOpen: widget.onOpen,
@@ -181,11 +174,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
         'Nothing in your library yet. Add titles from Search.',
       );
     }
-    if (_show == _Show.unwatched && services.watched.data == null) {
-      return const Message(
-        'What is watched is not known yet. Pull down to refresh.',
-      );
-    }
     return Message(
       'Nothing matches these filters.',
       action: FilledButton(
@@ -205,7 +193,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// Jobs done now and then, kept out of the way of the posters.
   Widget _tools() => PopupMenuButton<WidgetBuilder>(
     tooltip: 'Library tools',
-    color: surface,
+    color: context.surface,
     onSelected: (page) => push(context, page),
     itemBuilder: (_) => [
       if (widget.services.radarr.configured)

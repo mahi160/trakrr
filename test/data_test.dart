@@ -255,60 +255,15 @@ void main() {
     expect(find.textContaining('free of'), findsWidgets);
   });
 
-  test('marking makes a seen history stale, not an unseen one (C07)', () async {
-    var fetched = 0;
-    var fail = false;
-    Services make() => _services((r) {
-      if (r.url.queryParameters['filters'] == 'IsPlayed') fetched++;
-      if (fail) return json({'message': 'Broken'}, 500);
-      return {'Items': <Object>[]};
-    }, settings: _jellyfin);
-
-    final unseen = make();
-    await unseen.setPlayed('x', true);
-    unseen.refreshStale();
-    await pumpEventQueue();
-    expect(fetched, 0);
-
-    final s = make();
-    await s.history.load();
-    await s.setPlayed('x', true);
-    await s.history.load();
-    expect(fetched, 2);
-
-    void listener() {}
-    s.history.addListener(listener); // On screen.
-    await s.setPlayed('x', false);
-    await s.history.load();
-    expect(fetched, 3);
-
-    fail = true;
-    await expectLater(s.setPlayed('x', true), throwsA(anything));
-    await s.history.load();
-    fail = false;
-    await s.history.load();
-    expect(s.history.error, isNull);
-    expect(s.history.expired, isFalse);
-  });
-
   testWidgets('only the latest episode answers count (C08)', (tester) async {
     final episodes = <Completer<Object>>[];
-    var watchFails = true;
     final services = _services((r) {
-      if (r.url.path.endsWith('/Episodes')) {
-        if (watchFails) return json({'message': 'Broken'}, 500);
-        return {
-          'Items': [
-            {'Id': 'e1', 'ParentIndexNumber': 1, 'IndexNumber': 1},
-          ],
-        };
-      }
       episodes.add(Completer());
       return episodes.last.future;
-    }, settings: {..._arr, ..._jellyfin});
+    }, settings: _arr);
     final changes = Changes();
     addTearDown(changes.dispose);
-    Widget page(int version, JellyItem? item) => MaterialApp(
+    Widget page(int version) => MaterialApp(
       home: Scaffold(
         body: CustomScrollView(
           slivers: [
@@ -322,7 +277,6 @@ void main() {
               }),
               services: services,
               changes: changes,
-              jellyfin: item,
             ),
           ],
         ),
@@ -331,11 +285,10 @@ void main() {
     List<Object> answer(String title) => [
       {'id': 31, 'seasonNumber': 1, 'episodeNumber': 1, 'title': title},
     ];
-    final item = JellyItem({'Id': 'show'});
 
-    await tester.pumpWidget(page(1, item));
+    await tester.pumpWidget(page(1));
     await tester.pump();
-    await tester.pumpWidget(page(2, item));
+    await tester.pumpWidget(page(2));
     await tester.pump();
     episodes[1].complete(answer('Newer'));
     await tester.pump();
@@ -345,15 +298,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1. Newer'), findsOneWidget);
 
-    expect(find.textContaining('could not be loaded'), findsOneWidget);
-    watchFails = false;
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Mark 1. Newer watched'), findsOneWidget);
-
-    await tester.pumpWidget(page(2, null));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Mark 1. Newer watched'), findsNothing);
     for (final late in episodes.where((e) => !e.isCompleted)) {
       late.complete(answer('Newer'));
     }

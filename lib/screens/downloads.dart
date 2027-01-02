@@ -113,7 +113,7 @@ class DownloadCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Material(
-        color: surface,
+        color: context.surface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -146,7 +146,7 @@ class DownloadCard extends StatelessWidget {
                 LinearProgressIndicator(
                   value: d.done,
                   color: d.stuck ? wanted : busy,
-                  backgroundColor: outline,
+                  backgroundColor: context.outline,
                 ),
                 const SizedBox(height: 8),
                 Text(

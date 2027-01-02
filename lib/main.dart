@@ -24,6 +24,7 @@ import 'screens/library.dart';
 import 'screens/onboarding.dart';
 import 'screens/search.dart';
 import 'screens/settings_screen.dart';
+import 'screens/title_pager.dart';
 import 'settings.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -697,15 +698,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       return _showSearch(tapped.title, kind: _kindOf(tapped));
     }
     final services = _services!;
+    final among = flight?.among;
+    final index = among?.indexOf(tapped) ?? -1;
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => DetailsScreen(
-            media: media,
-            services: services,
-            onOpen: _open,
-            flight: flight,
-          ),
+          builder: (_) => among == null || index < 0
+              ? DetailsScreen(
+                  media: media,
+                  services: services,
+                  onOpen: _open,
+                  flight: flight,
+                )
+              : TitlePager(
+                  // The row as it was, whatever is added while looking.
+                  items: [...among],
+                  index: index,
+                  media: media,
+                  services: services,
+                  onOpen: _open,
+                  flight: flight,
+                ),
         ),
       ),
     );

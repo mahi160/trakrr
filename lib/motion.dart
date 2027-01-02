@@ -58,7 +58,24 @@ class PosterHold extends InheritedWidget {
 }
 
 /// The picture that was tapped: where it flies from, and what it shows.
-typedef Tapped = ({Object tag, String? url, ImageProvider? image});
+typedef Tapped = ({
+  Object? tag,
+  String? url,
+  ImageProvider? image,
+  // The row it was in, when the title page can be swiped through it.
+  List<Media>? among,
+});
+
+/// A row whose titles can be swiped through on the title page.
+class Swipeable extends StatelessWidget {
+  const Swipeable({super.key, required this.items, required this.child});
+
+  final List<Media> items;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
 
 Tapped? _tapped;
 
@@ -101,7 +118,12 @@ class _FlyingCardState extends State<FlyingCard> {
   Widget build(BuildContext context) => Pressable(
     onHold: widget.onHold,
     onTap: () {
-      _tapped = (tag: _tag, url: _art?.url, image: _art?.provider(context));
+      _tapped = (
+        tag: _tag,
+        url: _art?.url,
+        image: _art?.provider(context),
+        among: context.findAncestorWidgetOfExactType<Swipeable>()?.items,
+      );
       widget.onTap();
     },
     child: widget.builder(context, (art) {

@@ -219,7 +219,7 @@ class Errors extends StatelessWidget {
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: surface,
+              color: context.surface,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(

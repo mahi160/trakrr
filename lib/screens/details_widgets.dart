@@ -36,12 +36,15 @@ class Backdrop extends StatelessWidget {
                   ),
                 ),
               ),
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x66151518), background],
+                    colors: [
+                      context.background.withValues(alpha: 0.4),
+                      context.background,
+                    ],
                   ),
                 ),
               ),
@@ -101,7 +104,7 @@ class FactTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: surface,
+        color: context.surface,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(text, style: const TextStyle(fontSize: 12)),

@@ -106,7 +106,12 @@ class _HomeScreenState extends State<HomeScreen> {
         // Finding something new leads, then what is coming, then watching.
         if (trending.isNotEmpty) ...[
           SectionHeader('Trending', onTap: widget.onDiscover),
-          PosterRail(items: trending, onOpen: widget.onOpen, width: 148),
+          PosterRail(
+            items: trending,
+            onOpen: widget.onOpen,
+            width: 148,
+            swipeable: true,
+          ),
         ],
         SectionHeader(
           'Coming up',

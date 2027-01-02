@@ -182,7 +182,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          backgroundColor: surface,
+          backgroundColor: context.surface,
           // A long title and large text leave the choice no room otherwise.
           scrollable: true,
           title: Text('Delete ${title.title}?'),
@@ -263,36 +263,6 @@ class _DetailsScreenState extends State<DetailsScreen> {
   }
 
   JellyItem? get _onJellyfin => services.watchIndex.find(media);
-
-  Future<void> _mark(JellyItem item, bool played) async {
-    // Unmarking a whole show throws away its watch history.
-    if (!item.isMovie) {
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: surface,
-          title: Text(
-            'Mark every episode ${played ? 'watched' : 'unwatched'}?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Mark'),
-            ),
-          ],
-        ),
-      );
-      if (sure != true || !mounted) return;
-    }
-    await _changes.run(
-      () => services.setPlayed(item.id, played),
-      done: played ? 'Marked watched' : 'Marked unwatched',
-    );
-  }
 
   /// The picture tapped, all the way: another one arriving would swap it under
   /// the user's eyes.
@@ -415,9 +385,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
               child: NowCard(
                 media: media,
                 services: services,
-                changes: _changes,
                 item: _onJellyfin,
-                onMark: _mark,
               ),
             ),
             if (media.inLibrary)
@@ -487,7 +455,6 @@ class _DetailsScreenState extends State<DetailsScreen> {
             media: media,
             services: services,
             changes: _changes,
-            jellyfin: _onJellyfin,
           ),
         SliverPadding(
           key: const ValueKey('rest'),
@@ -550,7 +517,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   List<Widget> _summary(Media media) {
     // Being released is the usual thing, and goes without saying.
     final state = switch (media.releaseStatus) {
-      'Released' || null => '',
+      'Released' || 'Continuing' || null => '',
       final other => other,
     };
     return [
@@ -636,6 +603,11 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 child: Semantics(
                   expanded: _expanded,
                   child: TextButton(
+                    // Lines up with the text above.
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerLeft,
+                    ),
                     onPressed: toggle,
                     child: Text(_expanded ? 'Less' : 'More'),
                   ),
@@ -647,55 +619,53 @@ class _DetailsScreenState extends State<DetailsScreen> {
     );
   }
 
-  /// The main action plus secondary ones, in one rounded bar.
+  /// Asks the server to look for it and take the best there is.
+  void _search() => _changes.run(
+    () => services.searchReleases(media),
+    done: '$_server is searching',
+  );
+
+  /// What can be done with it, in one rounded bar.
   Widget _actions(Media media) {
     final trailer = media.trailerId ?? _extras?.trailerId;
     final waiting = media.inLibrary ? null : services.queue.of(media);
-    return Glass(
+    final download = media.wantsDownload;
+    final bar = Glass(
       radius: BorderRadius.circular(36),
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Row(
+          // Adding fills the width; the rest take only the room they need.
+          mainAxisSize: media.inLibrary ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            Expanded(
-              child: media.inLibrary
-                  ? FilledButton.icon(
-                      // With it all here, playing is the thing to do.
-                      style: media.downloaded
-                          ? FilledButton.styleFrom(
-                              backgroundColor: outline,
-                              foregroundColor: Colors.white,
-                            )
-                          : null,
-                      onPressed: _busy
-                          ? null
-                          : () => _changes.run(
-                              () => services.searchReleases(media),
-                              done: '$_server is searching',
-                            ),
-                      icon: const Icon(Icons.search),
-                      // Shrinks rather than wraps when the icons take the room.
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Search'),
+            if (download)
+              LabelledAction(
+                icon: Icons.download_rounded,
+                label: 'Download',
+                tooltip: 'Search for downloads',
+                color: context.accentText,
+                onPressed: _busy ? null : _search,
+              ),
+            if (!media.inLibrary)
+              Expanded(
+                child: waiting != null && waiting.error == null
+                    ? FilledButton.tonalIcon(
+                        onPressed: () => report(
+                          context,
+                          () => services.queue.remove(waiting),
+                        ),
+                        icon: const Icon(Icons.close),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Cancel add'),
+                        ),
+                      )
+                    : FilledButton.icon(
+                        onPressed: _busy ? null : _add,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add'),
                       ),
-                    )
-                  : waiting != null && waiting.error == null
-                  ? FilledButton.tonalIcon(
-                      onPressed: () =>
-                          report(context, () => services.queue.remove(waiting)),
-                      icon: const Icon(Icons.close),
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Cancel add'),
-                      ),
-                    )
-                  : FilledButton.icon(
-                      onPressed: _busy ? null : _add,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add'),
-                    ),
-            ),
+              ),
             if (media.inLibrary && media.isMovie)
               LabelledAction(
                 icon: Icons.format_list_bulleted,
@@ -734,10 +704,15 @@ class _DetailsScreenState extends State<DetailsScreen> {
             if (media.inLibrary)
               PopupMenuButton<VoidCallback>(
                 tooltip: 'More actions',
-                color: surface,
+                color: context.surface,
                 enabled: !_busy,
                 onSelected: (action) => action(),
                 itemBuilder: (_) => [
+                  if (!download)
+                    PopupMenuItem(
+                      value: _search,
+                      child: const Text('Search for downloads'),
+                    ),
                   if (media.imdbId != null)
                     PopupMenuItem(
                       value: _openImdb,
@@ -754,6 +729,15 @@ class _DetailsScreenState extends State<DetailsScreen> {
                     ),
                     child: const Text('Refresh and scan'),
                   ),
+                  // Their row is left out until then.
+                  if (!media.isMovie && media.seasons.any(Media.isIdleSpecials))
+                    PopupMenuItem(
+                      value: () => _changes.run(
+                        () => services.setSeasonMonitored(media, 0, true),
+                        done: 'Specials monitored',
+                      ),
+                      child: const Text('Monitor specials'),
+                    ),
                   if (media.isMovie && _hasSubtitles)
                     PopupMenuItem(
                       value: _chooseSubtitles,
@@ -766,5 +750,6 @@ class _DetailsScreenState extends State<DetailsScreen> {
         ),
       ),
     );
+    return media.inLibrary ? Center(child: bar) : bar;
   }
 }

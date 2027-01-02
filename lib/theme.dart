@@ -50,12 +50,14 @@ class AccentChoice extends ValueNotifier<Accent> {
 extension Accents on BuildContext {
   Color get accent => Theme.of(this).colorScheme.primary;
   Color get accentText => Theme.of(this).colorScheme.secondary;
+
+  /// The greys of the app, each tinted with the accent.
+  Color get background => Theme.of(this).scaffoldBackgroundColor;
+  Color get surface => Theme.of(this).colorScheme.surfaceContainerHighest;
+  Color get outline => Theme.of(this).colorScheme.outline;
 }
 
-const background = Color(0xFF151518);
-const surface = Color(0xFF221F25);
-const outline = Color(0xFF3E3943);
-const muted = Color(0xFF9C97A2);
+const muted = Color(0xFF9B9A9F);
 
 // What a status says: here, on its way, wanted.
 const good = Color(0xFF45C486);
@@ -63,6 +65,11 @@ const busy = Color(0xFF5AA9FF);
 const wanted = Color(0xFFF0A63A);
 
 ThemeData buildTheme(Accent accent) {
+  Color tinted(int grey, double amount) =>
+      Color.alphaBlend(accent.color.withValues(alpha: amount), Color(grey));
+  final background = tinted(0xFF141416, 0.045);
+  final surface = tinted(0xFF1F1F22, 0.085);
+  final outline = tinted(0xFF39393D, 0.17);
   final colors =
       ColorScheme.fromSeed(
         seedColor: accent.color,
@@ -114,15 +121,15 @@ ThemeData buildTheme(Accent accent) {
         ),
       ),
     ),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: surface,
-      contentTextStyle: TextStyle(
+      contentTextStyle: const TextStyle(
         fontFamily: 'SplineSans',
         color: Colors.white,
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
     ),

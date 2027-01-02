@@ -80,12 +80,6 @@ class Jellyfin extends Server {
       );
 
   Future<void> signOut() => change('POST', 'Sessions/Logout');
-
-  Future<void> setPlayed(String itemId, bool played) => change(
-    played ? 'POST' : 'DELETE',
-    'UserPlayedItems/$itemId',
-    query: {'userId': userId},
-  );
 }
 
 /// A movie, show or episode as Jellyfin knows it, with this user's progress.

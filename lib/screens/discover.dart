@@ -91,7 +91,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Material(
-              color: surface,
+              color: context.surface,
               borderRadius: BorderRadius.circular(18),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -112,6 +112,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             PosterRail(
               items: items.where(_kind.includes).toList(),
               onOpen: widget.onOpen,
+              swipeable: true,
             ),
           ],
         if (setUp != null)

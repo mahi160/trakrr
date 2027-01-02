@@ -15,20 +15,14 @@ class NowCard extends StatefulWidget {
     super.key,
     required this.media,
     required this.services,
-    required this.changes,
-    required this.onMark,
     this.item,
   });
 
   final Media media;
   final Services services;
-  final Changes changes;
 
   /// The title on Jellyfin, when it is there.
   final JellyItem? item;
-
-  /// Marks the whole title watched or not.
-  final void Function(JellyItem item, bool played) onMark;
 
   @override
   State<NowCard> createState() => _NowCardState();
@@ -190,7 +184,7 @@ class _NowCardState extends State<NowCard> with Polling {
     child: LinearProgressIndicator(
       value: value,
       minHeight: 4,
-      backgroundColor: outline,
+      backgroundColor: context.outline,
       borderRadius: BorderRadius.circular(2),
     ),
   );
@@ -208,58 +202,52 @@ class _NowCardState extends State<NowCard> with Polling {
     const SizedBox(height: 2),
   ];
 
+  /// What there is to watch; nothing once it has all been seen.
   List<Widget> _watch(JellyItem item) {
-    final next = item.isMovie ? item : _next;
-    final episodes = _episodes;
-    final progress = next?.progress ?? 0;
-    final finished = item.isMovie
-        ? item.played
-        : episodes != null && next == null && episodes.isNotEmpty;
-    final unwatched = item.isMovie ? 0 : item.unplayed;
-    final label = finished || item.played
-        ? 'Watched'
-        : progress > 0
-        ? 'Continue watching'
-        : item.isMovie
-        ? 'Ready to watch'
-        : 'Up next';
-    final aside = progress > 0 && !item.played
-        ? _left(next!, progress)
-        : unwatched > 0
-        ? '$unwatched unwatched'
-        : item.isMovie && item.played && item.lastPlayed != null
-        ? dayLabel(dayOf(item.lastPlayed!), services.now())
-        : '';
+    final next = !item.isMovie
+        ? _next
+        : !item.played || item.progress > 0
+        ? item
+        : null;
+    if (next == null) return const [];
+    final progress = next.progress;
     return [
-      _heading(label, aside),
-      if (!item.isMovie && next != null && !item.played) ...[
-        const SizedBox(height: 6),
-        Text(next.detail, style: _name),
-      ],
-      if (progress > 0 && !item.played) _bar(progress),
-      const SizedBox(height: 10),
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
+      Row(
         children: [
-          TextButton(
-            onPressed: widget.changes.busy
-                ? null
-                : () => widget.onMark(item, !item.played),
-            child: Text(item.played ? 'Mark unwatched' : 'Mark watched'),
-          ),
-          FilledButton.icon(
-            onPressed: () => openInJellyfin(
-              context,
-              services,
-              item.played ? item.id : (next ?? item).id,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  progress > 0
+                      ? 'Continue watching'
+                      : item.isMovie
+                      ? 'Ready to watch'
+                      : 'Up next',
+                  style: TextStyle(
+                    color: context.accentText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (!item.isMovie) Text(next.detail, style: _name),
+                if (progress > 0)
+                  Text(
+                    _left(next, progress),
+                    style: const TextStyle(color: muted, fontSize: 12),
+                  ),
+              ],
             ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton.icon(
+            onPressed: () => openInJellyfin(context, services, next.id),
             icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(progress > 0 && !item.played ? 'Resume' : 'Play'),
+            label: Text(progress > 0 ? 'Resume' : 'Play'),
           ),
         ],
       ),
+      if (progress > 0) _bar(progress),
     ];
   }
 
@@ -304,27 +292,26 @@ class _NowCardState extends State<NowCard> with Polling {
 
   @override
   Widget build(BuildContext context) {
-    final now = [
+    final parts = [
       for (final p in _playing) _nowPlaying(p),
       if (_playing.isEmpty)
         if (widget.item case final item?) _watch(item),
-    ];
-    final coming = _coming();
-    final parts = [...now, if (coming.isNotEmpty) coming];
+      _coming(),
+    ].where((part) => part.isNotEmpty).toList();
     return parts.isEmpty
         ? const SizedBox.shrink()
         : Container(
             margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             decoration: BoxDecoration(
-              color: surface,
+              color: context.surface,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, part) in parts.indexed) ...[
-                  if (i > 0) const Divider(height: 24, color: outline),
+                  if (i > 0) Divider(height: 24, color: context.outline),
                   ...part,
                 ],
               ],

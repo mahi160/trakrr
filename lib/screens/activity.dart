@@ -211,7 +211,7 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
   Widget _problem(Problem p) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Material(
-      color: surface,
+      color: context.surface,
       borderRadius: BorderRadius.circular(16),
       child: ListTile(
         leading: const Icon(Icons.warning_amber_rounded, color: wanted),
@@ -261,7 +261,7 @@ class _ActivityScreenState extends State<ActivityScreen> with Polling {
             minHeight: 8,
             borderRadius: BorderRadius.circular(4),
             color: used > 0.9 ? wanted : good,
-            backgroundColor: outline,
+            backgroundColor: context.outline,
           ),
           if (fullIn(disk.free, grown(_history, disk.folders)) case final full?)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text(full)),
